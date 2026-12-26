@@ -102,14 +102,26 @@ Il couvre le rectangle autour des murs : une maison en L reçoit un seul toit re
 
 ## Voir la maison en coupe
 
-**Construire → Plan de coupe**, puis cliquer d'un côté de la maison et de l'autre. La ligne traverse toute la maison et tous les étages, et la coupe s'ouvre.
+**Construire → Plan de coupe** ouvre aussitôt une coupe au milieu de la maison. Le plan reste à gauche, la coupe est à droite.
 
-- En foncé, ce qui est tranché : murs, planchers, escaliers. Derrière, en clair : murs, portes, fenêtres, meubles et tuyaux. Les tuyaux cachés sont en pointillés.
-- **Déplacer la coupe** fait glisser la ligne à travers la maison, **Regarder dans l'autre sens** retourne la vue.
+- **Déplacer la coupe** : glisser la poignée bleue sur le plan. La partie grisée du plan est derrière vous, elle n'est pas dessinée.
+- **En longueur, En largeur** : les deux coupes toutes prêtes. **Façades** montre la maison de l'extérieur ; l'avant est le bas du plan.
+- **Tracer ma ligne** : cliquer d'un côté de la maison, puis de l'autre. Glisser une lettre fait pivoter la ligne.
+- **Regarder dans l'autre sens**, ou un clic sur une lettre, retourne la vue.
+- Passer la souris sur un élément le montre des deux côtés. Un clic l'ouvre dans les propriétés.
+- **Meubles** est décoché au départ. Les appareils sanitaires restent toujours visibles.
 - **Avant, Travaux, Après** changent aussi la coupe, avec les mêmes couleurs.
-- Une ligne tracée à côté de la maison donne la façade.
-- **PDF** donne une page A4 ou A3 à une échelle usuelle (1/50, 1/100…), avec les cotes. **Image** donne un PNG.
-- Sur le plan, cliquer une lettre rouvre sa coupe, la glisser fait pivoter la ligne. Les coupes sont enregistrées avec le plan.
+- **PDF** donne une page à l'échelle, **Image** un PNG.
+
+### Les tuyaux dans la coupe
+
+Chaque tuyau porte un numéro, le même sur le plan, sur la coupe et dans le tableau. Le tableau donne l'eau, le diamètre, la longueur, la hauteur au-dessus du sol de l'étage, la pente et ce que le tuyau relie. Il est aussi dans le PDF et l'image.
+
+- Un tuyau en pointillé est caché derrière un mur ou un appareil. Un tuyau situé derrière vous n'est pas dessiné : son numéro est signalé en haut de la coupe.
+- La pente est celle de la plus longue partie du tuyau. Un tiret dans la colonne « Relie » veut dire que ce bout ne touche ni appareil ni autre tuyau.
+- Agrandir avec **+** écarte les numéros quand ils sont serrés.
+
+Les coupes sont enregistrées avec le plan, les façades sont recalculées à chaque fois.
 
 La coupe suit les hauteurs du plan : hauteur des murs dans leurs propriétés, hauteur des étages et épaisseur des planchers dans les réglages d'étage. Sans épaisseur renseignée, l'espace entre deux étages est rempli. Fondations et charpente ne sont pas dessinées.
 

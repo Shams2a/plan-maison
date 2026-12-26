@@ -12,7 +12,8 @@
   import { pipesShown } from './pipes/pipeTool';
   import QuantitiesPanel from './QuantitiesPanel.svelte';
 
-  let { chat = false, plan = true }: { chat?: boolean; plan?: boolean } = $props();
+  /** `beside`: a section stands on the right, so the bar keeps to the plan. */
+  let { chat = false, plan = true, beside = false }: { chat?: boolean; plan?: boolean; beside?: boolean } = $props();
   let open = $state(false);
   const phases: WorkPhase[] = ['before', 'works', 'after'];
   const marked = $derived(!!$activeFloor && hasWorks($activeFloor));
@@ -27,7 +28,7 @@
   }
 </script>
 
-<div data-phase-bar class="pointer-events-none absolute inset-x-0 top-9 z-[26] flex flex-col items-center gap-1.5 px-2">
+<div data-phase-bar class="pointer-events-none absolute inset-x-0 top-9 z-[26] flex flex-col items-center gap-1.5 px-2 {beside ? 'md:top-12 xl:right-[58%]' : ''}">
   <div class="pointer-events-auto flex items-center gap-1 rounded-full border border-gray-200 bg-white p-1 text-xs shadow-md">
     <div role="group" aria-label={$w('view')} class="flex">
       {#each phases as phase (phase)}

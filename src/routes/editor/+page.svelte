@@ -69,6 +69,8 @@
   });
 
   let mode = $state<'2d' | '3d'>('2d');
+  /** A section is open next to the plan. */
+  const beside = $derived(mode === '2d' && !!$openSectionId && !$elevationWallId);
   let ready = $state(false);
   let showHelp = $state(false);
   let shortcutCopyState = $state<'idle' | 'copying' | 'copied' | 'failed'>('idle');
@@ -310,17 +312,20 @@
             aria-hidden="true"
           ></div>
         {/if}
-        <div class="h-full max-md:fixed max-md:left-0 max-md:top-12 max-md:bottom-0 max-md:h-auto max-md:z-50 max-md:shadow-2xl max-md:transition-transform max-md:duration-200 {buildPanelOpen ? '' : 'max-md:-translate-x-full'}">
+        <!-- Next to a section, the plan needs the room. -->
+        <div class="{beside ? 'hidden' : ''} h-full max-md:fixed max-md:left-0 max-md:top-12 max-md:bottom-0 max-md:h-auto max-md:z-50 max-md:shadow-2xl max-md:transition-transform max-md:duration-200 {buildPanelOpen ? '' : 'max-md:-translate-x-full'}">
           <BuildPanel />
         </div>
       {/if}
       <div class="flex-1 min-w-0 relative">
         {#if mode === '2d'}
+          <div class="absolute {beside ? 'left-0 top-9 max-md:right-0 max-md:bottom-1/2 md:bottom-0 md:w-[42%] border-r border-gray-200' : 'inset-0'}">
           <FloorPlanCanvas />
           {#if !$viewOnly}<PdfImport /><SheetOffer />{/if}
           {#if !$viewOnly && !$elevationWallId && !isEmbedded()}<StartPanel />{/if}
           {#if !$viewOnly}<AlignmentToolbar />{/if}
-          {#if $openSectionId && !$elevationWallId}<SectionView />{/if}
+          </div>
+          {#if beside}<SectionView />{/if}
           {#if $elevationWallId}
             <!-- Integrated elevation view replaces the plan canvas area (sidebars stay) -->
             <ElevationView />
@@ -332,7 +337,7 @@
             <div class="flex items-center justify-center h-full text-slate-400">{$t('shortcuts.loading3d')}</div>
           {/if}
         {/if}
-        {#if !$elevationWallId || mode === '3d'}<PhaseBar chat={local} plan={mode === '2d'} />{/if}
+        {#if !$elevationWallId || mode === '3d'}<PhaseBar chat={local} plan={mode === '2d'} {beside} />{/if}
         {#if !$openSectionId || mode === '3d'}<PropertiesTab />{/if}
         <LookHint />
       </div>

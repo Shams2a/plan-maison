@@ -2,7 +2,7 @@
   import { allTools } from '$lib/works/simpleUi';
   import { importChoices, openPdf, placeSheet, resetPdfImport } from '$lib/works/planImport';
   import { w } from '$lib/works/messages';
-  import { openSectionId } from '$lib/works/section/sectionTool';
+  import { openSections } from '$lib/works/section/sectionTool';
   import { openRoof, roofOpen } from '$lib/works/roof/roofTool';
   import { pipesShown } from '$lib/works/pipes/pipeTool';
   import { t } from '$lib/i18n';
@@ -344,7 +344,7 @@
 
         <button type="button" aria-pressed={currentTool === 'section'}
           class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {currentTool === 'section' ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}"
-          onclick={() => { openSectionId.set(null); setTool('section'); }}
+          onclick={openSections}
         >
           <div class="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center {currentTool === 'section' ? 'bg-blue-100' : ''}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11l8-7 8 7v9"/><path d="M2 20h20"/><path d="M4 14h16"/><path d="M12 14v6"/></svg>

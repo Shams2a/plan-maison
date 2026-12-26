@@ -25,7 +25,8 @@
   import { detectOuterWalls } from '$lib/utils/outerWalls';
   import { getMaterial } from '$lib/utils/materials';
   import { finishPipe } from '$lib/works/pipes/pipePointer';
-  import { planCovered, sectionStart } from '$lib/works/section/sectionTool';
+  import { openSection, sectionFloors, sectionHover, sectionStart } from '$lib/works/section/sectionTool';
+  import { hoverForSection, slideCursor } from '$lib/works/section/sectionPlan';
   import { shownFloor, shownProject } from '$lib/works/shownFloor'; import { workPhase } from '$lib/works/phase';
   import { viewOnly, beforeLook } from '$lib/stores/viewOnly';
   import type { NudgeKey } from '$lib/utils/nudge';
@@ -573,7 +574,8 @@
     const unsub12 = calibrationMode.subscribe((v) => { isCalibrating = v; markDirty(); });
     const unsub13 = calibrationPoints.subscribe((pts) => { calPoints = pts; markDirty(); });
     const unsub_multi = selectedElementIds.subscribe((ids) => { currentSelectedIds = ids; markDirty(); });
-    const unsub_elevopen = planCovered.subscribe((open) => { elevationOpen = open; markDirty(); });
+    const unsub_elevopen = elevationWallId.subscribe((id) => { elevationOpen = !!id; markDirty(); });
+    const unsub_sections = [openSection, sectionHover, sectionFloors].map(store => store.subscribe(() => { sectionCursor = null; markDirty(); }));
     const unsub_elevpick = elevationPickMode.subscribe((v) => { pickingElevation = v; markDirty(); });
     const unsub_join = doorJoinMode.subscribe((v) => { joinMode = v; joinHint = 'doorJoin.hint'; markDirty(); });
     let backgroundSource: string | undefined;
@@ -645,7 +647,7 @@
     canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
 
     const stopLook = beforeLook(endCanvasEditing);
-    return () => { mounted = false; canvasPressed.set(false); stopLook(); roomPolygonsStore.set(new Map()); drawing?.stop(); stopTextures(); resizeObs.disconnect(); unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); unsub6(); unsub7(); unsub8(); unsub9(); unsub10(); unsub11(); unsub12(); unsub13(); unsub_multi(); unsub_elevopen(); unsub_elevpick(); unsub_join(); unsub14(); unsubFrame(); unsubPhase(); unsub_col(); unsub_cols(); unsub_layers(); unsub_snapgrid(); unsubEnt1(); unsubEnt2(); document.removeEventListener('paste', handlePaste); canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd); };
+    return () => { mounted = false; canvasPressed.set(false); stopLook(); roomPolygonsStore.set(new Map()); drawing?.stop(); stopTextures(); resizeObs.disconnect(); unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); unsub6(); unsub7(); unsub8(); unsub9(); unsub10(); unsub11(); unsub12(); unsub13(); unsub_multi(); unsub_elevopen(); for (const stop of unsub_sections) stop(); unsub_elevpick(); unsub_join(); unsub14(); unsubFrame(); unsubPhase(); unsub_col(); unsub_cols(); unsub_layers(); unsub_snapgrid(); unsubEnt1(); unsubEnt2(); document.removeEventListener('paste', handlePaste); canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd); };
   });
 
   /** Compute world bounding box of all elements */
@@ -823,7 +825,8 @@
   // Each is one function for the life of the component, so a listener added with it can be removed with it.
   const draw = () => drawPlan.draw(ed);
   const onMouseDown = (e: MouseEvent) => pointerDown.onMouseDown(ed, e);
-  const onMouseMove = (e: MouseEvent) => pointerMove.onMouseMove(ed, e);
+  let sectionCursor = $state<string | null>(null);
+  const onMouseMove = (e: MouseEvent) => { pointerMove.onMouseMove(ed, e); hoverForSection(ed, e); if (!e.buttons) sectionCursor = slideCursor(ed); };
   const onMouseUp = (e: MouseEvent) => pointerMove.onMouseUp(ed, e);
   const onDblClick = (e: MouseEvent) => pointer.onDblClick(ed, e);
   const onWheel = (e: WheelEvent) => pointer.onWheel(ed, e);
@@ -1047,7 +1050,7 @@
     (draggingHandle === 'resize-l' || draggingHandle === 'resize-r') ? 'ew-resize' :
     draggingHandle?.startsWith('resize') ? 'nwse-resize' :
     currentTool === 'text' ? 'text' :
-    currentTool === 'select' ? 'default' :
+    currentTool === 'select' ? sectionCursor ?? 'default' :
     currentTool === 'furniture' ? 'copy' :
     (currentTool === 'door' || currentTool === 'window') ? (placementPreview ? 'crosshair' : 'not-allowed') :
     'crosshair'
@@ -1066,6 +1069,7 @@
     style="cursor: {cursorStyle}"
     onmousedown={onMouseDown}
     onmousemove={onMouseMove}
+    onmouseleave={() => sectionHover.set(null)}
     onmouseup={onMouseUp}
     ondblclick={onDblClick}
     onwheel={onWheel}
