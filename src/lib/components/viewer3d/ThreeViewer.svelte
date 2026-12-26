@@ -39,6 +39,7 @@
   import { keepsViewpoint, raiseViewpoint } from '$lib/utils/floorViewKeeping';
   import { WalkthroughMotion } from '$lib/utils/walkthroughMotion';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import { swipeToPan } from '$lib/works/trackpad';
   import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
   import { getCatalogItem } from '$lib/utils/furnitureCatalog';
   import { createWallHighlight } from '$lib/utils/wallHighlight';
@@ -750,6 +751,7 @@
       requestRender();
     });
     controls.addEventListener('start', () => { orbitGlide = null; });
+    swipeToPan(renderer.domElement, camera, controls, () => { orbitGlide = null; });
 
     // Hover highlight in edit mode
     let hoveredMesh: THREE.Mesh | null = null;

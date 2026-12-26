@@ -63,15 +63,19 @@ it('zooms about the pointer with the wheel, pans with a sideways gesture, and tu
   expect(under().x).toBeCloseTo(before.x);
   expect(under().y).toBeCloseTo(before.y);
   onWheel(ed, mouse({ clientX: 610, clientY: 420, deltaY: 100, deltaX: 0, ctrlKey: true })); // a trackpad pinch
-  expect(ed.zoom).toBeCloseTo(1.1 * 0.95);
+  expect(ed.zoom).toBeCloseTo(1.1 * Math.exp(-0.1));
   const cam = { x: ed.camX, y: ed.camY };
-  onWheel(ed, mouse({ clientX: 610, clientY: 420, deltaY: 22, deltaX: 11, ctrlKey: false }));
+  onWheel(ed, mouse({ clientX: 610, clientY: 420, timeStamp: 1000, deltaY: 22, deltaX: 11, ctrlKey: false }));
   expect(ed.camX).toBeCloseTo(cam.x + 11 / ed.zoom);
   expect(ed.camY).toBeCloseTo(cam.y + 22 / ed.zoom);
 
+  // The same swipe, straight down for one event, still only pans.
   const zoom = ed.zoom;
+  onWheel(ed, mouse({ clientX: 610, clientY: 420, timeStamp: 1016, deltaY: 120, deltaX: 0, ctrlKey: false }));
+  expect(ed.zoom).toBe(zoom);
+
   ed.currentPlacingId = 'sofa';
-  onWheel(ed, mouse({ clientX: 610, clientY: 420, deltaY: 100, deltaX: 0, ctrlKey: false }));
+  onWheel(ed, mouse({ clientX: 610, clientY: 420, timeStamp: 2000, deltaY: 100, deltaX: 0, ctrlKey: false }));
   expect(get(placingRotation)).toBe(15);
   expect(ed.zoom).toBe(zoom);
 });

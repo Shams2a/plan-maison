@@ -3,8 +3,9 @@
   import { get } from 'svelte/store';
   import { resolve } from '$app/paths';
   import { locale, languageTag } from '$lib/i18n';
-  import { currentProject, activeFloor, selectedElementId, selectedElementIds } from '$lib/stores/project';
+  import { currentProject, activeFloor, selectedElementId, selectedElementIds, selectedRoomId, detectedRoomsStore } from '$lib/stores/project';
   import { CHAT_MODELS, type ChatEvent, type ChatFailure, type ChatModel, type ChatRequest } from './chatTypes';
+  import { chatSelection } from './chatSelection';
   import { workPhase } from './phase';
   import { w, type WorkText } from './messages';
 
@@ -22,6 +23,13 @@
     fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   const failure = (reason: ChatFailure) => $w(`chat_${reason}` as WorkText);
   const money = $derived(new Intl.NumberFormat(languageTag($locale), { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(dollars));
+
+  /** What “this” means in the next message; shown above the text box. */
+  const selection = $derived(chatSelection($activeFloor, $detectedRoomsStore, $selectedElementId, $selectedElementIds, $selectedRoomId));
+  const selectionText = $derived([
+    selection.ids.length > 1 ? `${selection.ids.length} ${$w('selMany')}` : selection.kind ? $w(`sel_${selection.kind}`) : '',
+    selection.room ? `${$w('sel_room')} ${selection.room.name}`.trim() : '',
+  ].filter(Boolean).join(', '));
 
   onMount(async () => {
     try { const saved = localStorage.getItem(MODEL_KEY); model = CHAT_MODELS.find(m => m.id === saved)?.id ?? model; } catch { /* default model */ }
@@ -59,10 +67,8 @@
   async function ask(question = text) {
     const project = get(currentProject);
     if (!question.trim() || running || !project) return;
-    const selected = new Set(get(selectedElementIds)), one = get(selectedElementId);
-    if (one) selected.add(one);
     const body: ChatRequest = { conversation, projectId: project.id, text: question.trim(), model, language: languageTag(get(locale)),
-      context: { floorId: get(activeFloor)?.id, phase: get(workPhase), selected: [...selected] } };
+      context: { floorId: get(activeFloor)?.id, phase: get(workPhase), selected: selection.ids, room: selection.room } };
     try { localStorage.setItem(MODEL_KEY, model); } catch { /* not kept */ }
     lines.push({ from: 'user', text: body.text }); text = ''; running = true;
     const turn = stop = new AbortController();
@@ -124,6 +130,7 @@
       {#if running}<p class="animate-pulse text-xs text-gray-500">{$w('chatWorking')}</p>{/if}
     </div>
     <form class="border-t border-gray-200 p-2" onsubmit={(event) => { event.preventDefault(); void ask(); }}>
+      <p data-chat-selection class="mb-1 truncate text-xs {selectionText ? 'font-medium text-blue-700' : 'text-gray-500'}">{$w('selection')} : {selectionText || $w('selNone')}</p>
       <textarea bind:this={input} bind:value={text} rows="3" aria-label={$w('chatAsk')} placeholder={$w('chatAsk')} class="w-full resize-none rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
         onkeydown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void ask(); } }}></textarea>
       <div class="flex items-center gap-2 text-xs text-gray-500">

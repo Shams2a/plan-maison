@@ -16,7 +16,7 @@ const PRICES: Record<ChatModel, { input: number; output: number; read: number; w
 
 const SYSTEM = `You are the assistant inside a simple house plan editor. The user is a homeowner preparing renovation works, not an architect. ${BRIDGE_MCP_INSTRUCTIONS}
 
-Do what is asked with the tools, then say in one to three short sentences what changed, in the user's language, in metres and without element ids. Look at the plan before you change it. The message says what the user has selected and which state they are viewing (before, works, after): "this wall" is the selected one. When the user describes the house as it stands, or asks you to trace an imported plan, the elements are existing: leave out \`work\`. Use set_work and work:"new" when they describe works, and for any change asked while they view "after".
+Do what is asked with the tools, then say in one to three short sentences what changed, in the user's language, in metres and without element ids. Look at the plan before you change it. The message says what the user has selected and which state they are viewing (before, works, after): "this wall" is the selected one, and "this room" is selectedRoom, which its wallIds identify when its id is not in the plan. If "this" could be several elements, or nothing is selected, ask which one before changing anything. When the user describes the house as it stands, or asks you to trace an imported plan, the elements are existing: leave out \`work\`. Use set_work and work:"new" when they describe works, and for any change asked while they view "after".
 
 To trace an imported plan, use view_plan, then zoom in with \`region\` to read the dimensions written on it. Check the scale first: compare a written dimension with its length in plan centimetres. If they differ, tell the user to set the scale with "Fit to plan" ("Ajuster au plan" in French) in the background image properties, and do not trace yet. Draw walls on their centre lines, joined at the corners, then doors and windows. Look again with view_plan and correct what is off. Say what you could not read instead of guessing.
 
@@ -65,7 +65,7 @@ export async function runChat(apiKey: string, request: ChatRequest, send: (event
   if (chat.busy) { send({ type: 'error', reason: 'busy' }); return; }
   chat.busy = true;
   const { messages } = chat, client = claude(apiKey), tools = chatTools();
-  const view = { language: request.language, activeFloorId: request.context.floorId, viewing: request.context.phase, selectedIds: request.context.selected };
+  const view = { language: request.language, activeFloorId: request.context.floorId, viewing: request.context.phase, selectedIds: request.context.selected, selectedRoom: request.context.room };
   messages.push({ role: 'user', content: [{ type: 'text', text: `<editor>${JSON.stringify(view)}</editor>` }, { type: 'text', text: request.text }] });
   try {
     for (let step = 0; step < MAX_STEPS; step++) {

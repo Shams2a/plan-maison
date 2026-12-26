@@ -14,8 +14,11 @@ export type ChatEvent =
   | { type: 'error'; reason: ChatFailure; detail?: string }
   | { type: 'done' };
 
+/** A room has no lasting id until it is saved, so its walls say which one it is. */
+export interface SelectedRoom { id: string; name: string; wallIds: string[] }
+
 export interface ChatRequest {
   conversation: string; projectId: string; text: string; model: ChatModel; language: string;
   /** What the user is looking at, so that "this wall" means something. */
-  context: { floorId?: string; phase: string; selected: string[] };
+  context: { floorId?: string; phase: string; selected: string[]; room?: SelectedRoom };
 }

@@ -1,6 +1,7 @@
 // The rest of the pointer input on the plan: double-click, the wheel, presses that end outside the
 // canvas or the window, and small steps the press handler shares (Fit to plan clicks, measuring
 // points, telling a second press from a new one). Moved out of FloorPlanCanvas.svelte unchanged.
+import { pinchFactor, wheelReader } from '$lib/works/trackpad';
 import type { Editor2D } from './context';
 import type { Point } from '$lib/models/types';
 import { calibrationPoints, calibrationMode, updateBackgroundImage, addGuide, selectedElementId, selectedRoomId, addWall, placingRotation, addMeasurement } from '$lib/stores/project';
@@ -161,45 +162,36 @@ export function onDblClick(ed: Editor2D, e: MouseEvent) {
   }
 }
 
+const readWheel = wheelReader();
+
 export function onWheel(ed: Editor2D, e: WheelEvent) {
   ed.markDirty();
+  const gesture = readWheel(e);
   e.preventDefault();
-  if (ed.currentPlacingId && !e.ctrlKey) {
+  if (ed.currentPlacingId && gesture === 'wheel') {
     // Rotate furniture preview
     const delta = e.deltaY > 0 ? 15 : -15;
     placingRotation.update(r => (r + delta) % 360);
+    return;
+  }
+  if (gesture === 'swipe') {
+    // Two fingers on a trackpad only move the plan
+    ed.camX += e.deltaX / ed.zoom;
+    ed.camY += e.deltaY / ed.zoom;
     return;
   }
 
   const rect = ed.canvas.getBoundingClientRect();
   const sx = e.clientX - rect.left;
   const sy = e.clientY - rect.top;
-
-  if (e.ctrlKey) {
-    // Pinch-to-zoom on trackpad (or Ctrl+scroll)
-    const factor = e.deltaY > 0 ? 0.95 : 1.05;
-    const newZoom = Math.max(ed.minimumZoom, Math.min(10, ed.zoom * factor));
-    // Zoom towards cursor position
-    const worldX = (sx - ed.width / 2) / ed.zoom + ed.camX;
-    const worldY = (sy - ed.height / 2) / ed.zoom + ed.camY;
-    ed.camX = worldX - (sx - ed.width / 2) / newZoom;
-    ed.camY = worldY - (sy - ed.height / 2) / newZoom;
-    ed.zoom = newZoom;
-  } else if (Math.abs(e.deltaX) > 0) {
-    // Two-finger trackpad pan (deltaX present means trackpad gesture)
-    ed.camX += e.deltaX / ed.zoom;
-    ed.camY += e.deltaY / ed.zoom;
-  } else {
-    // Regular scroll wheel: zoom towards cursor
-    const factor = e.deltaY > 0 ? 0.9 : 1.1;
-    const newZoom = Math.max(ed.minimumZoom, Math.min(10, ed.zoom * factor));
-    // Zoom towards cursor position
-    const worldX = (sx - ed.width / 2) / ed.zoom + ed.camX;
-    const worldY = (sy - ed.height / 2) / ed.zoom + ed.camY;
-    ed.camX = worldX - (sx - ed.width / 2) / newZoom;
-    ed.camY = worldY - (sy - ed.height / 2) / newZoom;
-    ed.zoom = newZoom;
-  }
+  const factor = gesture === 'pinch' ? pinchFactor(e) : e.deltaY > 0 ? 0.9 : 1.1;
+  const newZoom = Math.max(ed.minimumZoom, Math.min(10, ed.zoom * factor));
+  // Zoom towards cursor position
+  const worldX = (sx - ed.width / 2) / ed.zoom + ed.camX;
+  const worldY = (sy - ed.height / 2) / ed.zoom + ed.camY;
+  ed.camX = worldX - (sx - ed.width / 2) / newZoom;
+  ed.camY = worldY - (sy - ed.height / 2) / newZoom;
+  ed.zoom = newZoom;
 }
 
 export function placeMeasurementPoint(ed: Editor2D, point: Point) {

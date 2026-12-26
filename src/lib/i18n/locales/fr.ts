@@ -145,7 +145,7 @@ export const fr = {
   "onboarding.dismiss": "J’ai compris",
   "onboarding.first-wall": "Bravo ! Reliez les murs pour créer des pièces. Appuyez sur Esc quand vous avez terminé.",
   "onboarding.first-furniture": "Faites glisser pour déplacer, R pour faire pivoter, ou utilisez les poignées pour redimensionner.",
-  "onboarding.first-3d": "Faites tourner la vue avec la souris, utilisez la molette pour zoomer, double-cliquez pour tourner autour d’un point. Essayez le mode visite !",
+  "onboarding.first-3d": "Faites tourner la vue avec la souris, déplacez-la avec deux doigts sur le pavé tactile, pincez ou utilisez la molette pour zoomer, double-cliquez pour tourner autour d’un point. Essayez le mode visite !",
   "onboarding.first-export": "Votre plan est prêt ! Choisissez SVG pour du dessin vectoriel ou PDF pour l’impression.",
   "onboarding.first-door": "Cliquez sur un mur pour placer des portes et des fenêtres.",
   "onboarding.plan-view": "Plan : le niveau vu de dessus. Dessinez les murs et placez portes, fenêtres et meubles ici.",
