@@ -7,6 +7,7 @@
   import { browser } from '$app/env';
   import { onMount } from 'svelte';
   import * as env from '$app/env/public';
+  import { online } from '$lib/works/online';
   import { asset, resolve } from '$app/paths';
   import { messageOrigins, parseAllowedOrigins } from '$lib/embed/origins';
   import { startEmbedSession } from '$lib/embed/session';
@@ -18,7 +19,7 @@
   const embedded = browser && !!env.PUBLIC_EMBED_ALLOWED_ORIGINS && startEmbedSession(window.location.search, window.parent !== window,
     messageOrigins(parseAllowedOrigins(env.PUBLIC_EMBED_ALLOWED_ORIGINS), window.location.origin));
   // Self-hosted instances and browser tests can run without sending analytics. An embedded editor never sends any.
-  onMount(() => { if (!embedded && window.location.pathname !== resolve('/render-lab') && env.PUBLIC_ENABLE_ANALYTICS !== 'false') void import('$lib/firebase'); });
+  onMount(() => { if (!embedded && window.location.pathname !== resolve('/render-lab') && env.PUBLIC_ENABLE_ANALYTICS !== 'false' && !online) void import('$lib/firebase'); });
   let { children } = $props();
 </script>
 

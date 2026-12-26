@@ -1,0 +1,57 @@
+# The files people double-click, run on a real Mac and a real Windows, in a folder with a space and an accent.
+name: Installation
+
+on:
+  push:
+    paths: ['Installer sur*', 'tooling/maison.mjs', 'package-lock.json', '.github/workflows/installation.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  double-click:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PLAN_MAISON_NO_OPEN: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Mac
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/Essai Zoé" && git archive HEAD | tar -x -C "$HOME/Essai Zoé"
+          wait_for() { for i in $(seq 240); do curl -sf -o /dev/null http://localhost:47300/editor && return; sleep 2; done; return 1; }
+          # Without the Node.js of this machine, as on the Mac of someone who has none.
+          env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin PLAN_MAISON_NO_OPEN=1 "$HOME/Essai Zoé/Installer sur Mac.command" </dev/null > first.log 2>&1 &
+          wait_for || { cat first.log; exit 1; }
+          cat first.log; pkill -f tooling/maison.mjs; sleep 3
+          env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin PLAN_MAISON_NO_OPEN=1 "$HOME/Desktop/Plan maison.command" </dev/null > second.log 2>&1 &
+          wait_for || { cat second.log; exit 1; }
+          cat second.log; pkill -f tooling/maison.mjs
+      - name: Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $folder = "$env:USERPROFILE\Essai Zoé"
+          New-Item -ItemType Directory $folder | Out-Null
+          git archive -o source.zip HEAD
+          Expand-Archive source.zip $folder
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          function Start-AndWait($file, $log) {
+            Start-Process cmd.exe -ArgumentList "/d /c `"`"$file`" > `"$log`" 2>&1`"" -WindowStyle Hidden
+            foreach ($i in 1..240) {
+              try { Invoke-WebRequest http://localhost:47300/editor -UseBasicParsing | Out-Null; Get-Content $log -Encoding utf8; return } catch { Start-Sleep 2 }
+            }
+            Get-Content $log -Encoding utf8; throw "$file did not start the editor"
+          }
+          Start-AndWait "$folder\Installer sur Windows.bat" "$PWD\first.log"
+          Get-Process node | Stop-Process; Start-Sleep 3
+          Start-AndWait "$([Environment]::GetFolderPath('Desktop'))\Plan maison.bat" "$PWD\second.log"
+          Get-Process node | Stop-Process

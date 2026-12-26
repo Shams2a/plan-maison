@@ -7,6 +7,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { isEmbedded } from '$lib/embed/session';
+  import { online } from '$lib/works/online';
   import { localStore, storageErrorMessage, downloadLibraryBackup } from '$lib/services/datastore';
   import { openProject } from '$lib/services/projectOpening';
   import { createDefaultProject } from '$lib/stores/project';
@@ -74,6 +75,8 @@
     if (isEmbedded()) { embeddedFrame = true; void goto(resolve('/editor?embed=1'), { replaceState: true }); return; }
     void withLibraryError(async () => {
       await refreshProjects();
+      // On the public page a visitor starts on an empty plan; the list is for those who have some.
+      if (online && !projects.length) { void goto(resolve('/editor'), { replaceState: true }); return; }
       const seen = localStorage.getItem('hasSeenWelcome');
       if (!seen && projects.length === 0) {
         showWelcome = true;

@@ -128,4 +128,11 @@ describe('desktop launcher', () => {
     const { launcherScript } = await import('../tooling/maison.mjs' as string);
     expect(launcherScript('/n/node', "/Users/a/L'outil 3D")).toContain(`cd '/Users/a/L'\\''outil 3D' ||`);
   });
+  it('is written the way Windows reads it', async () => {
+    const { windowsLauncher } = await import('../tooling/maison.mjs' as string);
+    const script: string = windowsLauncher('C:\\Zoé\\.node\\node.exe', 'C:\\Zoé\\100% maison');
+    expect(script).toContain('cd /d "C:\\Zoé\\100%% maison"\r\n');
+    expect(script).toContain('"C:\\Zoé\\.node\\node.exe" tooling\\maison.mjs\r\n');
+    expect(script.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
+  });
 });

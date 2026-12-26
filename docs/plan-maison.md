@@ -11,9 +11,9 @@ npm ci
 npm run maison
 ```
 
-L'éditeur se prépare, puis s'ouvre dans le navigateur sur <http://localhost:47300/editor>. Sur un Mac, un fichier **Plan maison.command** est aussi créé sur le Bureau : les fois suivantes, un double-clic suffit. La fenêtre de terminal doit rester ouverte pendant l'utilisation ; la fermer arrête l'outil.
+L'éditeur se prépare, puis s'ouvre dans le navigateur sur <http://localhost:47300/editor>. Un raccourci **Plan maison** est aussi créé sur le Bureau : les fois suivantes, un double-clic suffit. La fenêtre de terminal doit rester ouverte pendant l'utilisation ; la fermer arrête l'outil.
 
-L'éditeur rouvre toujours le dernier plan. Utiliser toujours le même navigateur, car c'est lui qui garde les plans ; une copie de chacun est écrite dans `mes-plans/`. Si le dossier du projet est déplacé, relancer `npm run maison` une fois. Les statistiques d'usage d'openPlan3D sont coupées.
+L'éditeur rouvre toujours le dernier plan. Utiliser toujours le même navigateur, car c'est lui qui garde les plans ; une copie de chacun est écrite dans `mes-plans/`. Si le dossier est déplacé, relancer une fois le fichier d'installation. Une [version en ligne](en-ligne.md) existe aussi, sans Claude. Les statistiques d'usage d'openPlan3D sont coupées.
 
 ## Demander à Claude
 

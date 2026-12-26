@@ -1,5 +1,6 @@
 // `npm run maison`: the editor for private use on this computer (docs/plan-maison.md). It builds the editor when its
-// source changed, serves it to this computer only, opens it, and on a Mac leaves a double-click launcher on the Desktop.
+// source changed, serves it to this computer only, opens it, and leaves a double-click launcher on the Desktop.
+// "Installer sur Mac.command" and "Installer sur Windows.bat" fetch what it needs, then run it.
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -37,19 +38,33 @@ function buildIfNeeded() {
   if (existsSync(built) && statSync(built).mtimeMs > source) return;
   console.log('Préparation de l’éditeur, environ une minute…');
   const done = spawnSync(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error'], { cwd: root, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production' } });
-  if (done.status !== 0) { console.error('La préparation a échoué. Relancez « npm ci », puis « npm run maison ».'); process.exit(1); }
+  if (done.status !== 0) { console.error('La préparation a échoué. Relancez le fichier « Installer sur… » du dossier de Plan maison.'); process.exit(1); }
 }
 
 /** Written here rather than shipped: macOS blocks scripts that come from a download, not those made on the Mac. */
 export function launcherScript(node, folder) {
   const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
-  return `#!/bin/sh\ncd ${quote(folder)} || { echo "Le dossier de Plan maison a été déplacé. Ouvrez-le dans un terminal et relancez : npm run maison"; exit 1; }\nnode=${quote(node)}\n# An update of Node can remove that exact version: take the current one then.\n[ -x "$node" ] || node=$(PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" command -v node) || { echo "Node.js est introuvable. Installez-le depuis https://nodejs.org, puis relancez."; exit 1; }\nexec "$node" tooling/maison.mjs\n`;
+  return `#!/bin/sh\ncd ${quote(folder)} || { echo "Le dossier de Plan maison a été déplacé. Ouvrez-le et double-cliquez sur : Installer sur Mac"; exit 1; }\nnode=${quote(node)}\n# An update of Node can remove that exact version: take the current one then.\n[ -x "$node" ] || node=$(PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" command -v node) || { echo "Node.js est introuvable. Dans le dossier de Plan maison, double-cliquez sur : Installer sur Mac"; exit 1; }\nexec "$node" tooling/maison.mjs\n`;
+}
+/** The same for Windows, which reads UTF-8 only after chcp and wants CRLF. */
+export function windowsLauncher(node, folder) {
+  const quote = text => `"${text.replaceAll('%', '%%')}"`;
+  return ['@echo off', 'chcp 65001 >nul', 'title Plan maison', `cd /d ${quote(folder)}`, 'if errorlevel 1 goto moved', `if not exist ${quote(node)} goto moved`,
+    `${quote(node)} tooling\\maison.mjs`, 'if errorlevel 1 pause', 'exit /b', ':moved',
+    'echo Le dossier de Plan maison a été déplacé. Ouvrez-le et double-cliquez sur : Installer sur Windows', 'pause', ''].join('\r\n');
+}
+/** The Desktop is often moved into OneDrive: Windows knows where it is. */
+function desktop() {
+  if (process.platform !== 'win32') return path.join(homedir(), 'Desktop');
+  const said = spawnSync('powershell', ['-NoProfile', '-Command', "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')"], { encoding: 'utf8', windowsHide: true });
+  return said.stdout?.trim() || path.join(homedir(), 'Desktop');
 }
 function addLauncher() {
-  if (process.platform !== 'darwin') return;
-  const script = launcherScript(process.execPath, root);
-  for (const folder of [path.join(homedir(), 'Desktop'), root]) {
-    const file = path.join(folder, 'Plan maison.command');
+  const windows = process.platform === 'win32';
+  if (process.platform !== 'darwin' && !windows) return;
+  const script = (windows ? windowsLauncher : launcherScript)(process.execPath, root);
+  for (const folder of [desktop(), root]) {
+    const file = path.join(folder, windows ? 'Plan maison.bat' : 'Plan maison.command');
     try { writeFileSync(file, script); chmodSync(file, 0o755); console.log(`La prochaine fois, double-cliquez sur : ${file}`); return; } catch { /* the Desktop may be refused; the project folder is next */ }
   }
 }
