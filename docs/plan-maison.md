@@ -1,10 +1,10 @@
 # Plan de maison : mode d'emploi
 
-Version personnelle d'[openPlan3D](https://github.com/laanlabs/openPlan3D) (licence MIT), avec un mode travaux, l'import de PDF et un connecteur MCP qui connaît les travaux.
+Basé sur [openPlan3D](https://github.com/laanlabs/openPlan3D) (licence MIT), avec un mode travaux, l'import de PDF et un connecteur MCP qui connaît les travaux.
 
 ## Démarrer
 
-La première fois, il faut [Node.js](https://nodejs.org) 24 et un terminal ouvert dans le dossier du projet :
+L'installation pas à pas est dans le [README](../README.md#installation). En bref, il faut [Node.js](https://nodejs.org) 24 ou plus récent et un terminal ouvert dans le dossier du projet :
 
 ```sh
 npm ci
