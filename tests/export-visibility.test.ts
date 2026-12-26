@@ -29,6 +29,7 @@ const previousLayers = get(layerVisibility);
 beforeEach(() => {
   downloaded = []; canvasText.mockClear(); pdfSave.mockClear();
   previousSettings = get(projectSettings);
+  projectSettings.update(settings => ({ ...settings, wallMeasureMode: 'centerline' }));
   const ctx = new Proxy({ fillText: canvasText, measureText: (text: string) => ({ width: text.length * 6 }) }, {
     get: (target, key) => target[key as keyof typeof target] ?? (() => {}),
   });

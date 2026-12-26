@@ -47,7 +47,7 @@ export function applyAgentOps(project: Project, ops: AgentOp[]): { project: Proj
       const found = findElement(next, String(op.id));
       if (!found) throw new AgentOpError(`${where}: no element with id "${op.id}".`);
       if (!op.set || typeof op.set !== 'object' || 'id' in op.set) throw new AgentOpError(`${where}: "set" must be an object of fields (not "id").`);
-      if ('work' in op.set && !['walls', 'doors', 'windows', 'pipes'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors, windows and pipes have a works status.`);
+      if ('work' in op.set && !['walls', 'doors', 'windows', 'pipes', 'stairs', 'columns'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors, windows, pipes, stairs and columns have a works status.`);
       // null removes an optional field (e.g. a width override); everything else replaces the field
       const item = { ...found.item };
       for (const [k, v] of Object.entries(op.set)) { if (v === null) delete item[k]; else item[k] = v; }
@@ -100,13 +100,13 @@ export function summarizeProject(project: Project) {
   return {
     id: project.id, name: project.name, activeFloorId: project.activeFloorId, updatedAt: project.updatedAt,
     floors: (project.floors as any[]).map(f => {
-      // The area the editor states: less the opening a stair cuts in this floor. The stored value otherwise.
+      // The area the editor states: between the walls, less the opening a stair cuts in this floor. The stored value otherwise.
       const openings = openingOutlines(stairFloors(project, f.id), f.id);
-      const stated = openings.length ? new Map(statedRooms(f, 'centerline', [], openings).map(room => [room.id, room.area])) : null;
+      const stated = new Map(statedRooms(f, 'edge', [], openings).map(room => [room.id, room.area]));
       return {
         id: f.id, name: f.name, level: f.level, elevation: f.elevation,
         counts: Object.fromEntries(ELEMENT_COLLECTIONS.map(c => [c, Array.isArray(f[c]) ? f[c].length : 0]).filter(([, n]) => n)),
-        rooms: (f.rooms ?? []).map((r: any) => ({ id: r.id, name: r.name, area: stated?.get(r.id) ?? r.area })),
+        rooms: (f.rooms ?? []).map((r: any) => ({ id: r.id, name: r.name, area: stated.get(r.id) ?? r.area })),
       };
     }),
   };

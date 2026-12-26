@@ -3,6 +3,7 @@
 // what is being dragged is the component's state, reached through the context.
 import type { DimensionLine, Editor2D } from './context';
 import type { Point } from '$lib/models/types';
+import { canvasPressed } from '$lib/stores/panelState';
 import { northArrowSelected } from '$lib/stores/northArrow';
 import { noticeWallLocked, showPlanNotice } from '$lib/stores/planNotice';
 import { updateMeasurement, updateAnnotation, selectedElementIds, selectedElementId, selectedRoomId, setNorthAngle, moveNorthArrow, beginUndoGroup, detectedRoomsStore, moveGuide, moveWallEndpoint, updateDoor, updateWindow, moveWallGeometryDuringDrag, moveTextAnnotation, moveFurniture, moveStair, moveColumn, moveEntourage, updateWall, transformFurnitureDuringDrag, moveBackgroundImage, transformStairDuringDrag, resizeEntourage, endUndoGroup, updateRoom } from '$lib/stores/project';
@@ -389,6 +390,7 @@ export function onMouseMove(ed: Editor2D, e: MouseEvent) {
 export function onMouseUp(ed: Editor2D, e: MouseEvent) {
   ed.markDirty();
   ed.canvasGestureActive = false;
+  canvasPressed.set(false);
   ed.isPanning = false;
   if (ed.lookPress) {
     ed.lookPress = false;

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { shownFloor } from '$lib/works/shownFloor';
   import { t, locale } from '$lib/i18n';
   import { furnitureName, customModelName } from '$lib/i18n/furnitureNames';
   import { entourageLabels } from '$lib/i18n/entourageLabels';
-  import { currentProject, activeFloor, selectedElementId, selectedElementIds, selectedRoomId, detectedRoomsStore, layerVisibility } from '$lib/stores/project';
+  import { currentProject, selectedElementId, selectedElementIds, selectedRoomId, detectedRoomsStore, layerVisibility } from '$lib/stores/project';
   import { elementListOpenGroups } from '$lib/stores/panelState';
   import { roomPolygonsStore } from '$lib/stores/roomGeometry';
   import { formatLength, projectSettings } from '$lib/stores/settings';
@@ -21,7 +22,7 @@
   type GroupKey = 'walls' | 'doors' | 'windows' | 'furniture' | 'entourage' | 'stairs' | 'columns' | 'guides' | 'measurements' | 'annotations' | 'textAnnotations';
   interface Group { key: GroupKey; label: string; icon: string; items: { id: string; label: string; icon: string }[] }
 
-  const floor = $derived($activeFloor);
+  const floor = $derived($shownFloor);
   const vis = $derived($layerVisibility);
   const selId = $derived($selectedElementId);
   const open = $derived($elementListOpenGroups);

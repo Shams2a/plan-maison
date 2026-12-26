@@ -138,6 +138,8 @@ export interface FurnitureItem {
   elevation?: number;
   material?: string; // material name/id
   locked?: boolean;
+  /** Web editor only: works status (src/lib/works/). 'demolish' or 'new'; absent = existing and kept. */
+  work?: 'demolish' | 'new';
 }
 
 export interface ElementGroup {
@@ -165,6 +167,8 @@ export interface Stair {
   winders?: number;
   /** No opening is cut in the floor this stair reaches (a loft ladder under a hatch). Unset: the opening is cut. */
   closedAbove?: boolean;
+  /** Web editor only: works status (src/lib/works/). 'demolish' or 'new'; absent = existing and kept. */
+  work?: 'demolish' | 'new';
 }
 
 export interface Column {
@@ -175,6 +179,8 @@ export interface Column {
   diameter: number;  // cm (for round) or side length (for square)
   height: number;    // cm
   color: string;
+  /** Web editor only: works status (src/lib/works/). 'demolish' or 'new'; absent = existing and kept. */
+  work?: 'demolish' | 'new';
 }
 
 export interface Measurement {

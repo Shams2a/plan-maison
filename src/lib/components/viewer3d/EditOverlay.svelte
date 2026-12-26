@@ -32,7 +32,7 @@
     beginUndoGroup, endUndoGroup, removeElement, undo, redo,
   } from '$lib/stores/project';
   import { projectSettings, formatLength } from '$lib/stores/settings';
-  import { SNAP } from '$lib/utils/canvasInteraction';
+  import { arrowStep } from '$lib/utils/canvasInteraction';
   import { defaultFurnitureElevation, placedFurnitureY } from '$lib/utils/furnitureElevation';
   import { restingElevation } from '$lib/utils/furnitureStacking';
   import { hasOpenModal } from '$lib/utils/modalDialog';
@@ -436,7 +436,7 @@
       const axis = arrowPlanAxis(event.key, flat(new THREE.Vector3().setFromMatrixColumn(matrix, 0)), flat(ahead));
       if (!axis) return;
       const rules = snapRules();
-      const step = rules.enabled ? (rules.snapToGrid ? rules.gridSize : SNAP) : 1;
+      const step = rules.enabled ? arrowStep(rules.snapToGrid, rules.gridSize) : 1;
       result.position = { x: result.position.x + axis.x * step, y: result.position.y + axis.y * step };
     }
     event.preventDefault();

@@ -32,3 +32,7 @@ export const propertiesKeptOpen = rememberedFlag('o3d_properties_open');
  * stays unfolded while the editor is open, also after the panel was closed. Not kept across reloads.
  */
 export const elementListOpenGroups = writable<ReadonlySet<string>>(new Set());
+
+/** True while a press that began on the plan is in progress. The Properties panel then stays as it was: opening it
+ *  would move the plan under the pointer, and what is being dragged would jump by as much. */
+export const canvasPressed = writable(false);

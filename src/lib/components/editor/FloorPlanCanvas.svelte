@@ -48,6 +48,10 @@
   import { entourageAspect } from '$lib/utils/canvasRenderer';
   import type { WallGeometry } from '$lib/utils/wallTranslation';
   import { isTracingImageType } from '$lib/utils/tracingImage';
+  import { frameRequest, askingScale } from '$lib/works/planImport';
+  import ScaleQuestion from '$lib/works/ScaleQuestion.svelte';
+  import { isEmbedded } from '$lib/embed/session';
+  import { canvasPressed } from '$lib/stores/panelState';
   import BackgroundFitBar from './BackgroundFitBar.svelte';
   import type { DimensionLine, Editor2D, HandleType } from '$lib/utils/editor2d/context';
   import * as contextMenu from '$lib/utils/editor2d/contextMenu';
@@ -218,7 +222,7 @@
     units: 'metric', showDimensions: true, showExternalDimensions: true,
     showInternalDimensions: false, showExtensionLines: true,
     showObjectDistance: true, dimensionLineColor: '#1e293b',
-    wallMeasureMode: 'centerline', snapToGrid: true, snapToWalls: true, gridSize: 25,
+    wallMeasureMode: 'edge', snapToGrid: true, snapToWalls: true, gridSize: 1,
   });
   onDestroy(projectSettings.subscribe((s) => {
     dimSettings = s;
@@ -263,7 +267,7 @@
   let currentSnapEnabled: boolean = $state(true);
   let currentSnapToGrid: boolean = $state(true);
   let currentSnapToWalls: boolean = $state(true);
-  let currentGridSize: number = $state(25);
+  let currentGridSize: number = $state(1);
   let isPlacingStair: boolean = $state(false);
   let draggingStairId: string | null = $state(null);
   let stairGrip = $state<StairGrip | null>(null); // a handle of the selected stair being dragged
@@ -573,6 +577,14 @@
     const unsub_elevpick = elevationPickMode.subscribe((v) => { pickingElevation = v; markDirty(); });
     const unsub_join = doorJoinMode.subscribe((v) => { joinMode = v; joinHint = 'doorJoin.hint'; markDirty(); });
     let backgroundSource: string | undefined;
+    // An imported sheet is shown whole, at once or as soon as its image is loaded.
+    let framePending = false;
+    let framed = get(frameRequest);
+    const unsubFrame = frameRequest.subscribe(n => {
+      if (n === framed) return;
+      framed = n;
+      if (backgroundLoading) framePending = true; else zoomToFit();
+    });
     const unsub14 = activeFloor.subscribe((f) => {
       const source = f?.backgroundImage?.dataUrl;
       if (source === backgroundSource) return;
@@ -585,6 +597,7 @@
           if (mounted && backgroundSource === source) {
             bgImage = img;
             backgroundLoading = false;
+            if (framePending) { framePending = false; initialFitDone = true; zoomToFit(); }
             queueInitialFit();
           }
         };
@@ -632,7 +645,7 @@
     canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
 
     const stopLook = beforeLook(endCanvasEditing);
-    return () => { mounted = false; stopLook(); roomPolygonsStore.set(new Map()); drawing?.stop(); stopTextures(); resizeObs.disconnect(); unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); unsub6(); unsub7(); unsub8(); unsub9(); unsub10(); unsub11(); unsub12(); unsub13(); unsub_multi(); unsub_elevopen(); unsub_elevpick(); unsub_join(); unsub14(); unsub_col(); unsub_cols(); unsub_layers(); unsub_snapgrid(); unsubEnt1(); unsubEnt2(); document.removeEventListener('paste', handlePaste); canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd); };
+    return () => { mounted = false; canvasPressed.set(false); stopLook(); roomPolygonsStore.set(new Map()); drawing?.stop(); stopTextures(); resizeObs.disconnect(); unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); unsub6(); unsub7(); unsub8(); unsub9(); unsub10(); unsub11(); unsub12(); unsub13(); unsub_multi(); unsub_elevopen(); unsub_elevpick(); unsub_join(); unsub14(); unsubFrame(); unsubPhase(); unsub_col(); unsub_cols(); unsub_layers(); unsub_snapgrid(); unsubEnt1(); unsubEnt2(); document.removeEventListener('paste', handlePaste); canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd); };
   });
 
   /** Compute world bounding box of all elements */
@@ -1062,7 +1075,7 @@
     ondrop={onDrop}
   ></canvas>
   <p id="plan-keyboard-help" class="sr-only">{$t('canvas.keyboardHelp')}</p>
-  {#if isCalibrating}<BackgroundFitBar />{/if}
+  {#if isCalibrating}{#if $askingScale}<ScaleQuestion />{:else}<BackgroundFitBar />{/if}{/if}
   <!-- Elevation pick mode hint chip -->
   {#if pickingElevation}
     <div class="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-800/90 text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow-lg pointer-events-none flex items-center gap-1.5">
@@ -1176,7 +1189,7 @@
     />
   {/if}
   <!-- Empty state hint -->
-  {#if currentFloor && !hasPlanContent(currentFloor) && !(layerVis.floorBelow && floorBelow && hasPlanContent(floorBelow)) && !otherBuildings.floors.length}
+  {#if (isEmbedded() || $viewOnly) && currentFloor && !hasPlanContent(currentFloor) && !(layerVis.floorBelow && floorBelow && hasPlanContent(floorBelow)) && !otherBuildings.floors.length}
     {@const [beforeKey, afterKey = ''] = $t('canvasHints.draw').split('{key}')}
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
       <div class="text-center opacity-60">

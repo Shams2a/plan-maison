@@ -36,16 +36,16 @@ export const PROPERTY_RULES = {
   furniture: { list: 'furniture', ...fields<FurnitureItem>()({
     copied: ['color', 'material'],
     alike: ['width', 'depth', 'height', 'scale'],
-    kept: ['id', 'catalogId', 'customModelId', 'sourceCategory', 'position', 'rotation', 'elevation', 'locked', 'details'] }),
+    kept: ['id', 'catalogId', 'customModelId', 'sourceCategory', 'position', 'rotation', 'elevation', 'locked', 'details', 'work'] }),
     // Imported objects without a catalog match share one catalogId; their scanned category tells them apart.
     sameModel: (a: Item, b: Item) => a.catalogId === b.catalogId && a.customModelId === b.customModelId && a.sourceCategory === b.sourceCategory },
   stair: { list: 'stairs', ...fields<Stair>()({
     copied: ['width', 'depth', 'riserCount', 'direction', 'stairType', 'height', 'closedAbove', 'winders'],
     // Flipping is orientation, like rotation.
-    kept: ['id', 'position', 'rotation', 'flipped'] }) },
+    kept: ['id', 'position', 'rotation', 'flipped', 'work'] }) },
   column: { list: 'columns', ...fields<Column>()({
     copied: ['shape', 'diameter', 'height', 'color'],
-    kept: ['id', 'position', 'rotation'] }) },
+    kept: ['id', 'position', 'rotation', 'work'] }) },
   symbol: { list: 'entourage', ...fields<EntourageItem>()({
     copied: ['opacity'],
     alike: ['width'],

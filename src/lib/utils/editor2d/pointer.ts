@@ -6,6 +6,8 @@ import { onSectionLine } from '$lib/works/section/sectionPlan';
 import { pinchFactor, wheelReader } from '$lib/works/trackpad';
 import type { Editor2D } from './context';
 import type { Point } from '$lib/models/types';
+import { get } from 'svelte/store';
+import { askingScale } from '$lib/works/planImport';
 import { calibrationPoints, calibrationMode, updateBackgroundImage, addGuide, selectedElementId, selectedRoomId, addWall, placingRotation, addMeasurement } from '$lib/stores/project';
 import { addFitPoint, FIT_POINT_COUNT, fitBackgroundToPoints } from '$lib/utils/backgroundImageFit';
 import { positionOnWall } from '$lib/utils/hitTesting';
@@ -29,6 +31,8 @@ export function isRepeatWallPress(ed: Editor2D, e: MouseEvent): boolean {
 /** One click of Fit to plan: two points on the image, then the two plan points they belong on. */
 export function onFitClick(ed: Editor2D, wp: Point) {
   const bg = ed.currentFloor?.backgroundImage;
+  // A sheet just imported asks for two ends only, then for the distance between them.
+  if (get(askingScale) && ed.calPoints.length >= 2) return;
   const points = bg ? addFitPoint(ed.calPoints, wp, magneticSnap(ed, wp), 4 / ed.zoom) : [];
   if (bg && points.length < FIT_POINT_COUNT) { calibrationPoints.set(points); return; }
   calibrationMode.set(false);

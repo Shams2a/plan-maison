@@ -1,4 +1,5 @@
 import type { Door, Floor, Project, Wall, Window } from '$lib/models/types';
+import { worksFloor } from './worksFloor';
 
 /**
  * Renovation works: a wall, door or window is existing (no `work` field), to be demolished or to be built.
@@ -25,57 +26,41 @@ export function openingWork(opening: Marked & { wallId: string }, walls: Readonl
   return walls.get(opening.wallId)?.work ?? opening.work;
 }
 
+/** Building works, for the colour legend and the quantities. Furniture that moves is not works. */
 export function hasWorks(floor: Floor): boolean {
-  return [...floor.walls, ...floor.doors, ...floor.windows, ...floor.pipes ?? []].some(item => item.work);
+  return [...floor.walls, ...floor.doors, ...floor.windows, ...floor.pipes ?? [], ...floor.stairs ?? [], ...floor.columns ?? []].some(item => item.work);
 }
+const hasMarks = (floor: Floor) => hasWorks(floor) || floor.furniture.some(item => item.work);
 
 /**
  * The floor before or after the works, without marks, so it is drawn, measured and exported like any plan.
- * `works` is the floor itself. Kept items without a mark are the same objects; the source is never changed.
+ * `works` keeps the marks, and shows the furniture where it ends up. Kept items without a mark are the same
+ * objects; the source is never changed.
  */
 export function floorAtPhase(floor: Floor, phase: WorkPhase): Floor {
-  if (phase === 'works' || !hasWorks(floor)) return floor;
+  if (!hasMarks(floor)) return floor;
+  if (phase === 'works') return floor.furniture.some(item => item.work === 'demolish') ? { ...floor, furniture: floor.furniture.filter(item => item.work !== 'demolish') } : floor;
   const gone: WorkStatus = phase === 'before' ? 'new' : 'demolish';
   const plain = <T extends Marked>(item: T): T => {
     if (!item.work) return item;
     const { work: _work, ...rest } = item;
     return rest as T;
   };
-  const walls = floor.walls.filter(wall => wall.work !== gone).map(plain);
-  const standing = new Set(walls.map(wall => wall.id));
-  const openings = <T extends Door | Window>(items: T[]) => items.filter(item => item.work !== gone && standing.has(item.wallId)).map(plain);
-  const pipes = floor.pipes && { pipes: floor.pipes.filter(pipe => pipe.work !== gone).map(plain) };
-  return { ...floor, walls, doors: openings(floor.doors), windows: openings(floor.windows), ...pipes };
+  const at = <T extends Marked>(items: T[]) => items.filter(item => item.work !== gone).map(plain);
+  const walls = at(floor.walls), standing = new Set(walls.map(wall => wall.id));
+  const openings = <T extends Door | Window>(items: T[]) => at(items).filter(item => standing.has(item.wallId));
+  return { ...floor, walls, doors: openings(floor.doors), windows: openings(floor.windows), furniture: at(floor.furniture),
+    ...floor.stairs && { stairs: at(floor.stairs) }, ...floor.columns && { columns: at(floor.columns) }, ...floor.pipes && { pipes: at(floor.pipes) } };
 }
 
+/** For everything but the 2D canvas: in `works`, a wall that moved along itself reads as what is really done to it. */
 export function projectAtPhase(project: Project, phase: WorkPhase): Project {
-  return phase === 'works' || !project.floors.some(hasWorks) ? project
-    : { ...project, floors: project.floors.map(floor => floorAtPhase(floor, phase)) };
+  if (!project.floors.some(hasMarks)) return project;
+  const shown = (floor: Floor) => phase === 'works' ? worksFloor(floorAtPhase(floor, phase)) : floorAtPhase(floor, phase);
+  return { ...project, floors: project.floors.map(shown) };
 }
 
-type Elements = Pick<Floor, 'walls' | 'doors' | 'windows' | 'pipes'>;
-/** The lists as they are before an edit; the items stay the live objects. */
-export const elementsOf = (floor: Elements): Elements => ({ walls: [...floor.walls], doors: [...floor.doors], windows: [...floor.windows], pipes: [...floor.pipes ?? []] });
-
-/**
- * An edit made in the After view belongs to the works: what it added is to be built, and an existing element it
- * deleted is to be demolished instead of lost. An element that was itself to be built is simply gone.
- */
-export function recordAfterEdit(floor: Elements, before: Elements): void {
-  for (const key of ['walls', 'doors', 'windows', 'pipes'] as const) {
-    if (!floor[key]) continue;
-    const free = key === 'walls' || key === 'pipes'; // not in a wall
-    const items = floor[key] as (Marked & { id: string })[], previous = before[key] as (Marked & { id: string })[];
-    const known = new Set(previous.map(item => item.id)), kept = new Set(items.map(item => item.id));
-    for (const item of items) if (!known.has(item.id)) item.work = 'new';
-    const walls = new Set(floor.walls.map(wall => wall.id));
-    const deleted = previous.filter(item => !kept.has(item.id) && item.work !== 'new'
-      && (free || walls.has((item as unknown as Door).wallId)));
-    // An opening deleted along with its wall needs no mark of its own.
-    for (const item of deleted) {
-      const wall = free ? undefined : floor.walls.find(w => w.id === (item as unknown as Door).wallId);
-      if (wall?.work !== 'demolish') item.work = 'demolish';
-    }
-    items.push(...deleted);
-  }
+/** Walls that can move together: what goes and what comes share a corner on paper only. */
+export function canJoin(a: Marked | undefined, b: Marked | undefined): boolean {
+  return !a?.work || !b?.work || a.work === b.work;
 }

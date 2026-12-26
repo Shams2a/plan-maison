@@ -80,10 +80,10 @@
     showExtensionLines: true,
     showObjectDistance: true,
     dimensionLineColor: '#1e293b',
-    wallMeasureMode: 'centerline',
+    wallMeasureMode: 'edge',
     snapToGrid: true,
     snapToWalls: true,
-    gridSize: 25,
+    gridSize: 1,
   });
 
   onDestroy(projectSettings.subscribe((s) => { settings = { ...s }; }));

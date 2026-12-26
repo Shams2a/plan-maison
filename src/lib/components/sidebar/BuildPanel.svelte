@@ -1,6 +1,6 @@
 <script lang="ts">
   import { allTools } from '$lib/works/simpleUi';
-  import PdfImport from '$lib/works/PdfImport.svelte';
+  import { importChoices, openPdf, placeSheet, resetPdfImport } from '$lib/works/planImport';
   import { w } from '$lib/works/messages';
   import { openSectionId } from '$lib/works/section/sectionTool';
   import { pipesShown } from '$lib/works/pipes/pipeTool';
@@ -9,9 +9,9 @@
   import { modalDialog } from '$lib/utils/modalDialog';
   import { openProject } from '$lib/services/projectOpening'; import { isEmbedded } from '$lib/embed/session';
   import ImportError from '$lib/components/ImportError.svelte';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
-  import { activateMeasurementTool, chooseTool, selectedTool, placingFurnitureId, placingDoorType, placingWindowType, placingStair, addStair, placingColumn, placingColumnShape, activeFloor, setBackgroundImage, canvasCamX, canvasCamY } from '$lib/stores/project';
+  import { activateMeasurementTool, chooseTool, selectedTool, placingFurnitureId, placingDoorType, placingWindowType, placingStair, addStair, placingColumn, placingColumnShape, activeFloor, canvasCamX, canvasCamY } from '$lib/stores/project';
   import type { Tool } from '$lib/stores/project';
   import { toggleColumnPlacement, toggleStairPlacement } from '$lib/utils/placementArming';
   import type { Door, Window as Win } from '$lib/models/types';
@@ -140,7 +140,6 @@
     return png.startsWith('data:image/png;base64,') ? png : undefined;
   }
 
-  let pdfImport = $state<PdfImport>();
   const isPdfFile = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
   function onImportImage() {
@@ -152,13 +151,13 @@
       const file = input.files?.[0];
       if (!file) return;
       unsupportedImage = false;
-      if (isPdfFile(file)) { largeImageWarning = false; void pdfImport?.open(file); return; }
-      pdfImport?.reset();
+      if (isPdfFile(file)) { largeImageWarning = false; void openPdf(file); return; }
+      resetPdfImport();
       const dataUrl = await tracingImageDataUrl(file).catch(() => undefined);
       if (!dataUrl) { unsupportedImage = true; return; }
       // A large image still imports; the note under the button replaces the old blocking alert.
       largeImageWarning = dataUrl.length * 3 / 4 > 5 * 1024 * 1024;
-      setBackgroundImage({ dataUrl, position: { x: 0, y: 0 }, scale: 1, opacity: 0.4, rotation: 0, locked: false });
+      placeSheet(dataUrl, 1);
     };
     input.click();
   }
@@ -195,6 +194,12 @@
     };
     input.click();
   }
+
+  // An empty plan offers the same two imports in the middle of the canvas.
+  onMount(() => {
+    importChoices.set({ plan: () => { activeTab = 'draw'; onImportImage(); }, scan: () => { activeTab = 'draw'; void onImportRoomPlan(); } });
+    return () => importChoices.set(null);
+  });
 
   async function confirmImport() {
     if (!importJsonData) return;
@@ -418,7 +423,6 @@
             <div class="text-xs text-gray-400">{$w('importPlanHelp')}</div>
           </div>
         </button>
-        <PdfImport bind:this={pdfImport} />
         {#if largeImageWarning}
           <div role="status" class="mb-1 flex items-start justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
             <p><span class="font-semibold">{$t('buildTools.largeImageTitle')}</span> {$t('buildTools.largeImage')}</p>

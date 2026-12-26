@@ -1,6 +1,7 @@
 import { writable } from 'svelte/store';
 import { localStore } from '$lib/services/datastore';
 import { loadProject } from '$lib/stores/project';
+import { showOpenedPlan } from './freshView';
 import { markClean } from '$lib/stores/saveStatus';
 
 /** The chat beside the plan (local editor only). A view choice: not saved. */
@@ -12,6 +13,7 @@ export async function openLatestPlan(): Promise<boolean> {
   const project = latest && await localStore.load(latest.id);
   if (!project) return false;
   loadProject(project);
+  showOpenedPlan(project);
   markClean();
   return true;
 }

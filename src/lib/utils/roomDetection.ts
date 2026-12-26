@@ -341,7 +341,8 @@ function boundaryKey(splitEdges: Edge[]): (room: Pick<Room, 'walls'>) => string 
         for (const id of edge.wallIds!) if (!ids.has(id)) { ids.add(id); changed = true; }
       }
     }
-    return JSON.stringify([...ids].sort());
+    // A copy left in Before and the pieces shown in Works are named after their wall (src/lib/works/): same boundary.
+    return JSON.stringify([...new Set([...ids].map(id => id.replace(/~(was)?\d*$/, '')))].sort());
   };
 }
 

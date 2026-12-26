@@ -155,6 +155,7 @@ export function readProject(value: unknown): Project {
       for (const key of ['width', 'depth', 'height']) if (item[key] !== undefined) positive(item[key], `${path}.${key}`);
       if (item.elevation !== undefined) number(item.elevation, `${path}.elevation`, 0, MAX_FURNITURE_ELEVATION);
       strings(item, ['color', 'material', 'sourceCategory'], path); booleans(item, ['locked'], path);
+      if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
     });
     elements('stairs', (item, path) => {
       positioned(item, path); positive(item.width, `${path}.width`); positive(item.depth, `${path}.depth`);
@@ -164,11 +165,13 @@ export function readProject(value: unknown): Project {
       // Unset is the automatic rise; a saved null is not a height.
       if (item.height !== undefined) number(item.height, `${path}.height`, MIN_STAIR_HEIGHT, MAX_STAIR_HEIGHT);
       booleans(item, ['flipped', 'closedAbove'], path);
+      if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
       if (item.winders !== undefined && (!Number.isSafeInteger(item.winders) || item.winders < MIN_WINDERS || item.winders > MAX_WINDERS)) fail(`${path}.winders`, `must be a whole number from ${MIN_WINDERS} to ${MAX_WINDERS}`);
     });
     elements('columns', (item, path) => {
       positioned(item, path); positive(item.diameter, `${path}.diameter`); number(item.height, `${path}.height`, 0);
       choice(item.shape, ['round', 'square'], `${path}.shape`); defaults(item, { color: '#cccccc' }); text(item.color, `${path}.color`);
+      if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
     });
     elements('rooms', (item, path) => {
       booleans(item, ['floorOpening'], path);

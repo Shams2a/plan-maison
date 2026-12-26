@@ -1,3 +1,4 @@
+import { projectSettings } from '$lib/stores/settings';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { exportAsSVG, exportAsPNG, exportPDF } from '$lib/utils/export';
 import { detectRooms, getRoomPolygon } from '$lib/utils/roomDetection';
@@ -23,6 +24,7 @@ let downloaded: Blob[];
 let canvas: HTMLCanvasElement;
 
 beforeEach(() => {
+  projectSettings.update(settings => ({ ...settings, wallMeasureMode: 'centerline' }));
   marks = []; downloaded = [];
   // A canvas that notes each fill, stroke and text with the style it was drawn in.
   const state: Record<string, unknown> = { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1 };

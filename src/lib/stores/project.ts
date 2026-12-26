@@ -25,7 +25,8 @@ import { movePlanSelection } from '$lib/utils/moveToFloor';
 import { doorJoin } from '$lib/utils/scanAlignment';
 import { nudgeFloor, type NudgeOutcome } from '$lib/utils/nudge';
 import { workPhase } from '$lib/works/phase';
-import { elementsOf, recordAfterEdit, type WorkStatus } from '$lib/works/status';
+import { canJoin, floorAtPhase, type WorkStatus } from '$lib/works/status';
+import { recordAfterEdit } from '$lib/works/afterEdit';
 import { isWallLocked, lockedWallIds, nextWallLock, outerWallLock, unlockedWallUpdates } from '$lib/utils/wallLock';
 import { noticeWallLocked, withdrawUndoNotice } from './planNotice';
 import { announce, quietly } from './announce';
@@ -220,7 +221,11 @@ export function endUndoGroup(description?: string) {
     _nextDescription = '';
     resetCoalescing();
     const project = get(currentProject);
-    if (before !== null && project) settleProjectStacks(project, JSON.parse(before) as Project);
+    if (before !== null && project) {
+      const from = JSON.parse(before) as Project;
+      recordAfterView(project, from);
+      settleProjectStacks(project, from);
+    }
     // Drag frames bump updatedAt; only changed content earns an entry and discards Redo.
     if (before !== null && project && JSON.stringify({ ...project, updatedAt }) !== before) {
       // An Undo offer on a notice is for the edit that raised it; whoever ends this group raises its own afterwards.
@@ -424,6 +429,16 @@ function settleFloorStacks(floor: Floor, before: FurnitureItem[]): boolean {
   return updates.size > 0;
 }
 
+/** In the After view an edit is part of the works: Before keeps the house as it was (src/lib/works/afterEdit.ts). */
+function recordAfterView(project: Project, before: Project) {
+  if (get(workPhase) !== 'after' || JSON.stringify(project.floors) === JSON.stringify(before.floors)) return;
+  for (const floor of project.floors) {
+    const previous = before.floors.find(f => f.id === floor.id);
+    if (previous) recordAfterEdit(floor, previous);
+  }
+  currentProject.set({ ...project });
+}
+
 function settleProjectStacks(project: Project, before: Project) {
   let changed = false;
   for (const floor of project.floors) {
@@ -442,9 +457,11 @@ function mutate(fn: (floor: Floor) => void, description?: string, coalesceKey?: 
   const before = JSON.stringify(p);
   // Inside an undo group the group's end settles stacks once, against the state it began from.
   const furnitureBefore = undoGroupDepth === 0 ? placementCopy(floor.furniture) : null;
-  const elementsBefore = get(workPhase) === 'after' ? elementsOf(floor) : null;
   fn(floor);
-  if (elementsBefore) recordAfterEdit(floor, elementsBefore);
+  // Inside an undo group the group's end records the works once, too.
+  if (undoGroupDepth === 0 && get(workPhase) === 'after' && JSON.stringify(p) !== before) {
+    recordAfterEdit(floor, (JSON.parse(before) as Project).floors.find(f => f.id === floor.id)!);
+  }
   if (furnitureBefore) settleFloorStacks(floor, furnitureBefore);
   if (JSON.stringify(p) === before) return;
   snapshot(description, coalesceKey, before);
@@ -478,10 +495,10 @@ function refusedByLock(id: string): boolean {
   return true;
 }
 
-/** Mark walls, doors, windows and pipes as to be demolished or built; null makes them existing again. One Undo step. */
+/** Mark walls, doors, windows, pipes, stairs and columns as to be demolished or built; null makes them existing again. One Undo step. */
 export function setWorkStatus(ids: ReadonlySet<string>, status: WorkStatus | null) {
   mutate((f) => {
-    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? []]) {
+    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? [], ...f.stairs ?? [], ...f.columns ?? []]) {
       if (!ids.has(item.id)) continue;
       if (status) item.work = status; else delete item.work;
     }
@@ -954,13 +971,19 @@ export function moveWallGeometryDuringDrag(id: string, geometry: Pick<Wall, 'sta
   currentProject.set({ ...project });
 }
 
+/** The walls a change to wall `id` can pull along: those on screen that stand at the same time as it. */
+function wallsBeside(floor: Floor, id: string): Wall[] {
+  const shown = floorAtPhase(floor, get(workPhase)).walls, wall = shown.find(item => item.id === id);
+  return wall ? shown.filter(item => canJoin(wall, item)) : floor.walls;
+}
+
 /** Resize joined corners atomically. Openings keep their normalized wall positions.
  * `plan` decides what `length` means: the centreline, or with planStatedWallResize what the wall's dimension line shows. */
 export function resizeWallLength(id: string, length: number, fixed: WallEndpoint = 'start', plan: typeof planWallResize = planWallResize): string | null {
   const floor = get(activeFloor);
   if (!floor) return 'Select a floor first.';
   let changes: Map<string, Partial<Wall>>;
-  try { changes = plan(floor.walls, id, length, fixed); }
+  try { changes = plan(wallsBeside(floor, id), id, length, fixed); }
   catch (error) { return error instanceof Error ? error.message : 'The wall could not be resized.'; }
   if (!changes.size) return null;
   // The resized wall, or a wall joined to its moving corner, is locked: nothing changes.
@@ -982,7 +1005,7 @@ export function resizeRoomWalls(plan: (walls: Wall[]) => Map<string, Partial<Wal
   const floor = get(activeFloor);
   if (!floor) return 'Select a floor first.';
   let changes: Map<string, Partial<Wall>>;
-  try { changes = plan(floor.walls); }
+  try { changes = plan(floorAtPhase(floor, get(workPhase)).walls.filter(wall => wall.work !== 'demolish')); }
   catch (error) { return error instanceof Error ? error.message : 'The room could not be resized.'; }
   if (!changes.size) return null;
   mutate(f => {
@@ -1135,6 +1158,7 @@ export function applyExternalProject(next: Project, description = 'Agent edit'):
   const valid = readProject(next);
   if (valid.floors.some(f => f.id === current.activeFloorId)) valid.activeFloorId = current.activeFloorId;
   if (JSON.stringify({ ...valid, updatedAt: current.updatedAt }) === JSON.stringify(current)) return false;
+  recordAfterView(valid, current);
   snapshot(description);
   resetCoalescing();
   valid.updatedAt = new Date();

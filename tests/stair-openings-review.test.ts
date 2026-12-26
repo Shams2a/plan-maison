@@ -151,10 +151,10 @@ describe('the numbers assistants and packages read', () => {
 
   it('the agent summary states the area the editor states', () => {
     const source = project(), summary = summarizeProject(source);
-    expect(summary.floors.map(f => f.rooms.map((r: any) => [r.name, r.area]))).toEqual([[['Hall', 20]], [['Landing', 17]]]);
-    // Closed, the stored value is given as before.
+    expect(summary.floors.map(f => f.rooms.map((r: any) => [r.name, r.area]))).toEqual([[['Hall', 18.24]], [['Landing', 15.24]]]);
+    // Closed, the whole floor is counted.
     source.floors[0].stairs![0].closedAbove = true;
-    expect(summarizeProject(source).floors[1].rooms[0].area).toBe(20);
+    expect(summarizeProject(source).floors[1].rooms[0].area).toBe(18.24);
   });
 });
 

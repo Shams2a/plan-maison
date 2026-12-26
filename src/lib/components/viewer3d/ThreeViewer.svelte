@@ -31,8 +31,8 @@
   import { portableRenderSceneJSON } from '$lib/utils/portableRenderScene';
   import { shownFloor, shownProject } from '$lib/works/shownFloor';
   import { buildPipes } from '$lib/works/pipes/pipeScene';
-  import { tintOpeningWorks } from '$lib/works/scene';
-  import { floorAtPhase } from '$lib/works/status';
+  import { tintWorks } from '$lib/works/scene';
+  import { floorAtPhase } from '$lib/works/status'; import { worksFloor } from '$lib/works/worksFloor';
   import { sceneSignature } from '$lib/utils/sceneSignature';
   import { groundWithOpenings, stairwellView } from '$lib/utils/stairwell';
   import { buildStairs } from '$lib/utils/viewer3d/sceneStairs';
@@ -946,7 +946,6 @@
     buildWindows(floor, wallGroup, partsOf);
 
     partsOf(null);
-    tintOpeningWorks(floor, wallGroup);
 
     // Furniture
     const furnitureOffsets = furnitureDepthOffsets(floor.furniture);
@@ -963,6 +962,7 @@
 
     // Columns
     buildColumns(floor, wallGroup);
+    tintWorks(floor, wallGroup);
     buildPipes(floor, wallGroup);
 
     applyWallTransparency();
@@ -1280,7 +1280,7 @@
         closeCamera();
         if (walkthroughMode) exitWalkthroughMode();
       }
-      currentFloor = f;
+      currentFloor = f && worksFloor(f);
       if (f) rebuildScene();
     });
     // Room area labels are textures and must refresh when display units change.

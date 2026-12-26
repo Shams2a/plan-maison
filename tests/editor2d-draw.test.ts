@@ -32,7 +32,7 @@ function drawing(floor: Floor | null, state: Partial<Editor2D> = {}) {
 
 const room = () => roomProject().floors[0]; // 400 x 300 cm
 // Room floors ask for their texture image; in these tests it never arrives and the plain colour is drawn.
-beforeEach(() => { vi.stubGlobal('Image', class { onload: (() => void) | null = null; onerror: (() => void) | null = null; src = ''; }); });
+beforeEach(() => { projectSettings.update(settings => ({ ...settings, wallMeasureMode: 'centerline' })); vi.stubGlobal('Image', class { onload: (() => void) | null = null; onerror: (() => void) | null = null; src = ''; }); });
 const empty = () => ({ ...room(), walls: [] });
 
 it('draws nothing on the plan until there is a floor, and no rulers either', () => {

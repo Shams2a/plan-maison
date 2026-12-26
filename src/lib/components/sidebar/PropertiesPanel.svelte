@@ -41,7 +41,7 @@
   import { projectSettings, formatLength, formatArea, parseLengthInput } from '$lib/stores/settings';
     import type { Floor, Wall, Door, Window as Win, Room, FurnitureItem, Stair, Column, RoomCategory, TextAnnotation } from '$lib/models/types';
   import { getWallStartHeight, getWallEndHeight } from '$lib/models/types';
-  import { propertiesInUse } from '$lib/stores/panelState';
+  import { canvasPressed, propertiesInUse } from '$lib/stores/panelState';
   import { viewOnly } from '$lib/stores/viewOnly';
   import { northArrowSelected } from '$lib/stores/northArrow';
   import NorthControls from './NorthControls.svelte';
@@ -445,11 +445,14 @@
   let northSelected = $derived(!is3D && $northArrowSelected && !!$currentProject?.north);
   let hasSelection = $derived(!!selectedWall || !!selectedDoor || !!selectedWindow || !!selectedFurniture || !!selectedRoom || !!selectedStair || !!selectedColumn || !!selectedTextAnnotation || !!selectedEntourage || !!selectedPipe || northSelected || (!is3D && hasBgImage));
   // The tab that brings this panel back (PropertiesTab) shows while this is false.
-  $effect(() => { propertiesInUse.set(hasSelection); });
+  // During a press on the plan the panel stays as it was (canvasPressed says why).
+  let shown = $state(false);
+  $effect(() => { if (!$canvasPressed) shown = hasSelection; });
+  $effect(() => { propertiesInUse.set(shown); });
 </script>
 
 <!-- Right sidebar on md+; slides up as a bottom sheet on phones -->
-<div data-plan-properties class="{is3D ? 'w-80' : 'w-64'} shrink-0 bg-white border-l border-gray-200 flex flex-col overflow-y-auto p-3 fixed md:static right-0 top-12 bottom-9 z-40 shadow-lg max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:w-full max-md:max-h-[45vh] max-md:border-l-0 max-md:border-t max-md:rounded-t-xl max-md:shadow-2xl" class:hidden={!hasSelection}>
+<div data-plan-properties class="{is3D ? 'w-80' : 'w-64'} shrink-0 bg-white border-l border-gray-200 flex flex-col overflow-y-auto p-3 fixed md:static right-0 top-12 bottom-9 z-40 shadow-lg max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:w-full max-md:max-h-[45vh] max-md:border-l-0 max-md:border-t max-md:rounded-t-xl max-md:shadow-2xl" class:hidden={!shown}>
   <!-- Look (stores/viewOnly.ts): the details can be read, not changed. One fieldset turns every control off. -->
   {#if $viewOnly}<p data-look-note class="mb-2 rounded bg-gray-100 px-2 py-1 text-xs text-gray-600">{$t('lookEdit.readOnly')}</p>{/if}
   <fieldset disabled={$viewOnly} class="m-0 min-w-0 border-0 p-0">
@@ -1091,6 +1094,7 @@
       {$t('stairProperties.heading')}
     </h3>
     <div class="space-y-3">
+      <WorkStatusField item={selectedStair} />
       <label class="block">
         <span class="text-xs text-gray-500">{$t('openingProperties.type')}</span>
         <select value={selectedStair.stairType || 'straight'} onchange={(e) => updateStair(selectedStair!.id, { stairType: (e.target as HTMLSelectElement).value as any })} class="w-full px-2 py-1 border border-gray-200 rounded text-sm">
@@ -1137,6 +1141,7 @@
       {$t('columnProperties.heading')}
     </h3>
     <div class="space-y-3">
+      <WorkStatusField item={selectedColumn} />
       <div role="group" aria-label={$t('columnProperties.shape')}>
         <span class="text-xs text-gray-500">{$t('columnProperties.shape')}</span>
         <div class="flex gap-2">

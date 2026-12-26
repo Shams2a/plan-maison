@@ -9,6 +9,7 @@ import { snapFurnitureToWalls } from '$lib/utils/furnitureGeometry';
 import { drawnWallEnd } from '$lib/utils/wallClearSpan';
 import { connectedWallEndpoints } from '$lib/utils/wallEditing';
 import { followingEndpoints } from '$lib/utils/wallLock';
+import { canJoin } from '$lib/works/status';
 
 // Closing a chain back to its first point must not lay a wall along an existing one: after a
 // single segment A→B, or a straight run A→M→C, the closing wall would lie on top of the chain and
@@ -42,7 +43,9 @@ export function snapFurnitureToWall(ed: Editor2D, pos: Point, furniture: Furnitu
 /** Find all other wall endpoints that share the same point (within tolerance) */
 export function findConnectedEndpoints(ed: Editor2D, pt: Point, excludeWallId: string): { wallId: string; endpoint: 'start' | 'end' }[] {
   // A locked wall's end stays put: the dragged wall lets go of that corner.
-  return ed.currentFloor ? followingEndpoints(ed.currentFloor.walls, connectedWallEndpoints(ed.currentFloor.walls, pt, excludeWallId)) : [];
+  if (!ed.currentFloor) return [];
+  const own = ed.currentFloor.walls.find(wall => wall.id === excludeWallId), walls = ed.currentFloor.walls.filter(wall => canJoin(own, wall));
+  return followingEndpoints(walls, connectedWallEndpoints(walls, pt, excludeWallId));
 }
 
 export function magneticSnap(ed: Editor2D, p: Point, excludeWallIds?: Set<string>): Point & { snappedToEndpoint?: boolean; snappedToWall?: boolean; snappedWallId?: string } {
@@ -104,6 +107,22 @@ export function angleSnap(ed: Editor2D, start: Point, end: Point): Point {
 }
 
 // ── Exact-length wall entry (issue #6) ────────────────────────────
+/** Closer than this on screen, the end of a straight wall lines up with a corner drawn before. */
+const ALIGN_SNAP = 6;
+
+/** Slide the end of a wall drawn level or upright to face another corner, so that a traced room closes squarely. */
+function alignToCorners(ed: Editor2D, start: Point, end: Point): Point {
+  if (!ed.currentFloor || !ed.currentSnapEnabled || ed.keyCursorOn) return end;
+  const along = Math.abs(end.y - start.y) < 1e-6 ? 'x' : Math.abs(end.x - start.x) < 1e-6 ? 'y' : null;
+  if (!along) return end;
+  let best = ALIGN_SNAP / ed.zoom, value = end[along];
+  for (const wall of ed.currentFloor.walls) for (const corner of [wall.start, wall.end]) {
+    const distance = Math.abs(corner[along] - end[along]);
+    if (distance < best && Math.abs(corner[along] - start[along]) > 1) { best = distance; value = corner[along]; }
+  }
+  return { ...end, [along]: value };
+}
+
 /** Shared endpoint snapping for wall drawing: magnetic + Shift/angle snap. */
 export function snapWallEndPoint(ed: Editor2D, raw: Point): Point {
   let endPt = magneticSnap(ed, raw);
@@ -121,8 +140,9 @@ export function snapWallEndPoint(ed: Editor2D, raw: Point): Point {
       for (const sa of snapAngles) { const diff = Math.abs(rawAngle - sa); if (diff < bestDiff) { bestDiff = diff; bestAngle = sa; } }
       endPt = { x: ed.wallStart.x + slen * Math.cos(bestAngle), y: ed.wallStart.y + slen * Math.sin(bestAngle) };
     }
-  } else {
-    endPt = angleSnap(ed, ed.wallStart, endPt);
+  } else if (!(endPt as { snappedToEndpoint?: boolean }).snappedToEndpoint) {
+    // A corner already there is the target itself: turning the wall square would miss it.
+    endPt = alignToCorners(ed, ed.wallStart, angleSnap(ed, ed.wallStart, endPt));
   }
   return endPt;
 }

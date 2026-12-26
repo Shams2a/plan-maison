@@ -29,11 +29,19 @@ La clé est gardée dans `~/.config/plan-maison/claude-api-key`, lisible par ce 
 
 Certains outils sont masqués : étiquette de texte, poteaux, aimantation, liste des éléments, versions, surfaces, mini-carte, exports techniques et rendu par IA. **Afficher tous les outils**, en bas de la colonne de gauche, les fait revenir.
 
-## Partir d'un plan PDF
+## Commencer un plan
 
-1. **Construire → Importer un plan**, choisir le PDF (ou une image), puis la page.
-2. Le plan est placé comme s'il était au 1/100. Dans les propriétés de l'image de fond, **Ajuster au plan** : cliquer les deux bouts d'une cote connue et saisir sa vraie longueur.
-3. Verrouiller l'image et tracer les murs par-dessus, ou demander à Claude de le faire.
+Un plan vide propose trois départs : importer un plan, importer un scan ou dessiner. Un nouveau plan s'ouvre toujours en 2D et dans **Avant**.
+
+Avec un PDF ou une photo :
+
+1. Choisir le fichier, puis la page s'il y en a plusieurs. La feuille entière s'affiche.
+2. Cliquer les deux bouts d'une cote connue et saisir sa vraie longueur en mètres. **Plus tard** garde l'échelle 1/100 ; elle se règle ensuite avec **Ajuster au plan**, dans les propriétés de l'image de fond.
+3. Suivre les murs de la feuille, ou demander à Claude de le faire.
+
+Les murs se placent au centimètre. Ils s'accrochent aux murs et aux angles déjà dessinés, et un mur droit s'aligne sur les autres angles. Taper un nombre pendant le tracé fixe la longueur.
+
+Les longueurs et les surfaces sont mesurées entre les murs, comme avec un mètre. Pour mesurer d'axe en axe : **Paramètres → Cotes**.
 
 Un scan LiDAR d'iPhone s'importe avec **Construire → Importer RoomPlan** (fichier .json ou .zip).
 
@@ -43,16 +51,18 @@ La barre en haut du plan, en 2D comme en 3D, change d'état :
 
 - **Avant** : la maison actuelle.
 - **Travaux** : tout à la fois. En jaune ce qui est à démolir, en rouge ce qui est à créer (convention des plans de permis).
-- **Après** : le projet fini. Un mur dessiné ici est « à créer ». Un mur existant supprimé ici passe « à démolir », sans être perdu.
+- **Après** : le projet fini. Un mur dessiné ici est « à créer », un mur supprimé passe « à démolir ». Un mur, une porte, un escalier ou un meuble déplacé ici garde sa place d'origine dans **Avant**. Le remettre à sa place annule les travaux.
 
-On peut aussi sélectionner un mur, une porte ou une fenêtre et choisir son statut dans les propriétés. Pour ne démolir qu'une partie d'un mur, le couper d'abord en deux.
+On peut aussi sélectionner un mur, une porte, une fenêtre, un escalier ou un poteau et choisir son statut dans les propriétés. Pour ne démolir qu'une partie d'un mur, le couper d'abord en deux.
 
 **Quantités** donne les longueurs, surfaces et volumes. Les exports PNG, SVG, PDF, DXF et l'impression suivent l'état affiché.
 
 Limites :
 
-- Déplacer un mur existant le déplace aussi dans « Avant ». Pour déplacer une cloison dans le projet, la supprimer dans « Après » et en dessiner une nouvelle.
-- Meubles, escaliers et poteaux n'ont pas de statut de travaux.
+- Changer l'épaisseur ou la hauteur d'un mur dans « Après » compte comme le démolir et le refaire.
+- Couleurs, sols et noms de pièces sont communs à « Avant » et « Après ».
+- Corriger « Avant » après avoir déplacé un mur dans « Après » ne corrige pas le nouveau mur.
+- Les meubles déplacés ou retirés ne sont pas comptés dans les quantités.
 - Le plan ne sait pas quels murs sont porteurs.
 
 ## Tracer la plomberie

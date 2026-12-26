@@ -13,7 +13,7 @@ export interface ProjectSettings {
   wallMeasureMode: 'centerline' | 'edge'; // measure walls center-to-center or edge-to-edge (clear span)
   snapToGrid: boolean;                   // snap elements to grid when dragging
   snapToWalls: boolean;                  // snap furniture to nearby walls when dragging
-  gridSize: number;                      // grid snap size in cm (default 25)
+  gridSize: number;                      // grid snap size in cm (default 1)
   // Optional: settings saved before these existed, and the literals that predate them, stay valid.
   swap3dMouseButtons?: boolean;          // 3D view: left-drag pans, right-drag orbits
   keepViewOnFloorChange?: boolean;       // another floor keeps the 2D pan/zoom and the 3D viewpoint
@@ -27,20 +27,27 @@ const defaultSettings: ProjectSettings = {
   showExtensionLines: true,
   showObjectDistance: true,
   dimensionLineColor: '#1e293b',
-  wallMeasureMode: 'centerline',
+  // Plan maison: a plan is traced and typed to the centimetre, and measured between the walls, as with a tape.
+  wallMeasureMode: 'edge',
   snapToGrid: true,
   snapToWalls: true,
-  gridSize: 25,
+  gridSize: 1,
   swap3dMouseButtons: false,
   keepViewOnFloorChange: false,
 };
 
+const DEFAULTS_KEY = 'planMaison.defaults';
 // Load from localStorage if available
 function loadSettings(): ProjectSettings {
   if (typeof window === 'undefined') return { ...defaultSettings };
   try {
     const saved = localStorage.getItem('o3d_settings');
-    if (saved) return { ...defaultSettings, ...JSON.parse(saved) };
+    if (saved) {
+      const settings = { ...defaultSettings, ...JSON.parse(saved) };
+      // Any changed setting used to save the old defaults along with it: take the new ones once, then follow the user.
+      if (localStorage.getItem(DEFAULTS_KEY) !== '2') Object.assign(settings, { wallMeasureMode: defaultSettings.wallMeasureMode, gridSize: defaultSettings.gridSize });
+      return settings;
+    }
   } catch {}
   return { ...defaultSettings };
 }
@@ -49,7 +56,7 @@ function loadSettings(): ProjectSettings {
 function persist(value: ProjectSettings) {
   // Settings changed in an embedded editor last for the visit (docs/embedding-v1.md).
   if (typeof window === 'undefined' || isEmbedded()) return;
-  try { localStorage.setItem('o3d_settings', JSON.stringify(value)); } catch { /* Storage can be disabled or full. */ }
+  try { localStorage.setItem('o3d_settings', JSON.stringify(value)); localStorage.setItem(DEFAULTS_KEY, '2'); } catch { /* Storage can be disabled or full. */ }
 }
 
 function createSettingsStore() {

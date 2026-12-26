@@ -267,13 +267,13 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
       const r = (column.diameter || 30) / 2, turn = column.rotation * Math.PI / 180, count = column.shape === 'round' ? 16 : 4, reach = count === 4 ? r * Math.SQRT2 : r;
       const ring = Array.from({ length: count }, (_, i) => { const a = turn + (i + 0.5) * 2 * Math.PI / count; return { x: column.position.x + reach * Math.cos(a), y: column.position.y + reach * Math.sin(a) }; });
       const corners = upright(ring, elevation, elevation + (column.height || 280)), points = slice(corners);
-      if (points) cut.push({ kind: 'column', points });
-      faces.push(...sides(corners, { kind: 'column', facet: count > 4 }));
+      if (points) cut.push({ kind: 'column', points, ...column.work && { work: column.work } });
+      faces.push(...sides(corners, { kind: 'column', facet: count > 4, ...column.work && { work: column.work } }));
     }
     const rises = stairRises(floors, floor.id);
     for (const stair of floor.stairs ?? []) {
       const { base, rise } = stairSpan(stair, rises);
-      for (const block of stairBlocks(stair, elevation + base, rise)) add('stair', upright(block.ring, block.bottom, block.top));
+      for (const block of stairBlocks(stair, elevation + base, rise)) add('stair', upright(block.ring, block.bottom, block.top), stair.work);
     }
     if (show.furniture) for (const item of floor.furniture) {
       const { width, depth: deep, height } = getFurnitureSize(item), a = item.rotation * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), low = elevation + furnitureElevation(item);

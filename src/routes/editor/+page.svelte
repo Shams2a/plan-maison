@@ -35,6 +35,9 @@
   import CommandPalette from '$lib/components/editor/CommandPalette.svelte';
   import ElevationView from '$lib/components/editor/ElevationView.svelte';
   import PrintLayout from '$lib/components/editor/PrintLayout.svelte';
+  import PdfImport from '$lib/works/PdfImport.svelte';
+  import StartPanel from '$lib/works/StartPanel.svelte';
+  import { showOpenedPlan } from '$lib/works/freshView';
   import PhaseBar from '$lib/works/PhaseBar.svelte';
   import SectionView from '$lib/works/section/SectionView.svelte';
   import { openSectionId } from '$lib/works/section/sectionTool';
@@ -128,6 +131,7 @@
       // A sibling planner's plan keeps its own title; iPhone captures keep the code-based name.
       const project = createProjectFromRoomPlan(data, interchangeProjectName(data, captureProjectName(code)));
       loadProject(project);
+      showOpenedPlan(project);
       // A storage failure must not discard a successfully downloaded capture.
       await autoSave();
       // Remove ?import=CODE so a refresh doesn't re-import
@@ -181,10 +185,11 @@
         const project = await localStore.load(id);
         if (project) {
           loadProject(project);
+          showOpenedPlan(project);
           markClean();
         } else {
           const p = createDefaultProject();
-          loadProject(p);
+          loadProject(p); showOpenedPlan(p);
           await autoSave();
           replaceState(resolve(`/editor?id=${p.id}`), page.state);
         }
@@ -192,7 +197,7 @@
         replaceState(resolve(`/editor?id=${get(currentProject)!.id}`), page.state);
       } else {
         const p = createDefaultProject();
-        loadProject(p);
+        loadProject(p); showOpenedPlan(p);
         await autoSave();
         replaceState(resolve(`/editor?id=${p.id}`), page.state);
       }
@@ -311,6 +316,8 @@
       <div class="flex-1 min-w-0 relative">
         {#if mode === '2d'}
           <FloorPlanCanvas />
+          {#if !$viewOnly}<PdfImport />{/if}
+          {#if !$viewOnly && !$elevationWallId && !isEmbedded()}<StartPanel />{/if}
           {#if !$viewOnly}<AlignmentToolbar />{/if}
           {#if $openSectionId && !$elevationWallId}<SectionView />{/if}
           {#if $elevationWallId}

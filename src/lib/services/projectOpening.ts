@@ -3,6 +3,7 @@ import type { Project } from '$lib/models/types';
 import { currentProject, loadProject } from '$lib/stores/project';
 import { autoSave, markClean, saveError, saveState } from '$lib/stores/saveStatus';
 import { readProject } from '$lib/utils/projectValidation';
+import { showOpenedPlan } from '$lib/works/freshView';
 import { copyName } from '$lib/utils/defaultNames';
 import { localStore, ProjectConflictError } from './datastore';
 import { prepareToLeave } from './deployment';
@@ -62,6 +63,7 @@ export async function openProject(
     }
     candidate.updatedAt = new Date();
     loadProject(candidate);
+    showOpenedPlan(candidate);
     // A candidate that cannot fit in storage is still available for local export.
     // The previously saved plan stays in the library and normal save feedback applies.
     await autoSave();
@@ -88,6 +90,7 @@ export async function openStoredProject(id: string, signal?: AbortSignal): Promi
     if (superseded()) return null;
     if (get(saveState) !== 'saved') throw new Error('Your plan changed while preparing to open another one. Try again so the latest edits can be saved first.');
     loadProject(project);
+    showOpenedPlan(project);
     markClean();
     return project;
   } catch (error) {

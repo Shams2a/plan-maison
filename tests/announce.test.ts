@@ -1,3 +1,4 @@
+import { projectSettings } from '$lib/stores/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import type { Floor } from '$lib/models/types';
@@ -155,6 +156,7 @@ describe('announcing the open project', () => {
   let stop: () => void;
   beforeEach(() => {
     selectedTool.set('select'); placingFurnitureId.set(null); selectedElementId.set(null); selectedElementIds.set(new Set());
+    projectSettings.update(settings => ({ ...settings, wallMeasureMode: 'centerline' }));
     loadProject(roomProject());
     stop = startPlanAnnouncements();
   });

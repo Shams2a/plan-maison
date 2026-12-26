@@ -40,12 +40,12 @@ describe('the length stated for a wall', () => {
     expect(measuresClearSpan(walls[1], 'centerline')).toBe(false);
   });
 
-  it('follows the dimension line at a T-junction, which measures to the centre line of the wall met mid-span', () => {
+  it('follows the dimension line at a T-junction, which measures to the face of the wall met mid-span', () => {
     const walls = rectangleWalls();
     const partition: Wall = { id: 'partition', start: { x: 200, y: 0 }, end: { x: 200, y: 300 }, thickness: 10, height: 250, color: '' };
     const all = [...walls, partition];
-    expect(wallStatedLength(partition, all, 'edge')).toBe(300);
-    expect(wallDimensionLabel(partition, all, 'edge').length).toBe(300);
+    expect(wallStatedLength(partition, all, 'edge')).toBe(285);
+    expect(wallDimensionLabel(partition, all, 'edge').length).toBe(285);
     // The walls it tees into keep their own spans.
     expect(wallStatedLength(walls[0], all, 'edge')).toBe(385);
   });

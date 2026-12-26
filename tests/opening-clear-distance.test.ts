@@ -98,12 +98,12 @@ describe('door and window distances in Edge to edge mode', () => {
   });
 
   it('sees the wall this wall ends against, and ignores a wall that continues it', () => {
-    // The host ends against the middle of a 20 cm wall: wallEdgeInsets gives no inset there (the open
-    // point of #121), the opening distance stops at that wall's face.
+    // The host ends against the middle of a 20 cm wall: the wall and the opening distance both stop
+    // at that wall's face.
     const host = wall('host', 0, 0, 400, 0), door = at(host, 200, 100);
     const stated = openingDistances(host, door, [host, wall('through', 400, -300, 400, 300, 20), wall('more', -300, 0, 0, 0)], 'edge');
     expect([stated.fromA, stated.fromB]).toEqual([150, 140]);
-    expect(wallStatedLength(host, [host, wall('through', 400, -300, 400, 300, 20)], 'edge')).toBe(400);
+    expect(wallStatedLength(host, [host, wall('through', 400, -300, 400, 300, 20)], 'edge')).toBe(390);
     // A wall that passes near without touching is no obstacle.
     expect(wallJunctions(host, [host, wall('apart', 300, 40, 300, 300)])).toEqual([]);
   });

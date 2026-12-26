@@ -32,6 +32,11 @@ export function worldToScreen(cs: CanvasState, wx: number, wy: number): { x: num
   return { x: (wx - cs.camX) * cs.zoom + cs.width / 2, y: (wy - cs.camY) * cs.zoom + cs.height / 2 };
 }
 
+/** One arrow key press, in cm: the grid's step, or 10 cm where the grid is too fine to walk along. */
+export const arrowStep = (snapToGrid: boolean, gridSize: number) => snapToGrid && gridSize >= SNAP ? gridSize : SNAP;
+/** The grid as drawn: a grid finer than 10 cm would only be a grey sheet, so 25 cm squares show instead. */
+export const drawnGridStep = (snapToGrid: boolean, gridSize: number, plain: number) => !snapToGrid ? plain : gridSize >= SNAP ? gridSize : 25;
+
 export function snap(v: number, enabled: boolean, snapToGrid: boolean, gridSize: number): number {
   if (!enabled) return v;
   const step = snapToGrid ? gridSize : SNAP;

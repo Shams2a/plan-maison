@@ -1,6 +1,7 @@
 // The grid behind the plan and the rulers along the top and left edges of the canvas. Moved out of
 // FloorPlanCanvas.svelte unchanged; the canvas, the camera and the settings come from the context.
 import type { Editor2D } from './context';
+import { drawnGridStep } from '$lib/utils/canvasInteraction';
 
 export const RULER_SIZE = 24;
 
@@ -8,7 +9,7 @@ export const GRID = 20;
 
 export function drawGrid(ed: Editor2D) {
   if (!ed.ctx || !ed.showGrid) return;
-  const step = (ed.currentSnapToGrid ? ed.currentGridSize : GRID) * ed.zoom;
+  const step = drawnGridStep(ed.currentSnapToGrid, ed.currentGridSize, GRID) * ed.zoom;
   if (step < 4) return;
 
   // Minor grid

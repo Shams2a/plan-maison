@@ -15,6 +15,7 @@ import type { Point, Wall, Door, Window as Win, FurnitureItem, Stair, Column, Fl
 import type { Room } from '$lib/models/types';
 import { roomTypeOf, type RoomTypeKey } from '$lib/i18n/roomTypeNames';
 import type { CanvasState } from '$lib/utils/canvasInteraction';
+import { drawnGridStep } from '$lib/utils/canvasInteraction';
 import { paletteOf } from '$lib/utils/canvasPalette';
 import type { ProjectSettings } from '$lib/stores/settings';
 import { formatLength, formatArea } from '$lib/stores/settings';
@@ -88,23 +89,30 @@ export function wallEdgeInsets(w: Wall, allWalls: Wall[]): { start: number; end:
   const EP = 5;
   const wdx = w.end.x - w.start.x, wdy = w.end.y - w.start.y;
   const wl = Math.hypot(wdx, wdy) || 1;
-  const insetAt = (pt: Point): number => {
+  const insetAt = (pt: Point, away: Point): number => {
     let inset = 0;
     for (const other of allWalls) {
       if (other.id === w.id) continue;
       const touchesStart = Math.abs(other.start.x - pt.x) < EP && Math.abs(other.start.y - pt.y) < EP;
       const touchesEnd = Math.abs(other.end.x - pt.x) < EP && Math.abs(other.end.y - pt.y) < EP;
-      if (!touchesStart && !touchesEnd) continue;
       // Collinear continuations don't narrow the span — only crossing walls do
       const odx = other.end.x - other.start.x, ody = other.end.y - other.start.y;
       const ol = Math.hypot(odx, ody) || 1;
       const cross = Math.abs((wdx / wl) * (ody / ol) - (wdy / wl) * (odx / ol));
       if (cross < 0.1) continue;
-      inset = Math.max(inset, other.thickness / 2);
+      const half = other.thickness / 2;
+      if (touchesStart || touchesEnd) { inset = Math.max(inset, half); continue; }
+      // A partition that ends along a wall, away from its corners, stops at that wall's face too.
+      if (other.curvePoint) continue;
+      const along = ((pt.x - other.start.x) * odx + (pt.y - other.start.y) * ody) / ol;
+      if (along < 0 || along > ol) continue;
+      const side = (q: Point) => ((q.x - other.start.x) * ody - (q.y - other.start.y) * odx) / ol;
+      const depth = side(pt) * (Math.sign(side(away)) || 1); // past the centreline when negative
+      if (Math.abs(depth) < half) inset = Math.max(inset, Math.abs(depth) < 1e-6 ? half : half - depth);
     }
     return inset;
   };
-  return { start: insetAt(w.start), end: insetAt(w.end) };
+  return { start: insetAt(w.start, w.end), end: insetAt(w.end, w.start) };
 }
 
 // ── Coordinate conversion (local helpers using CanvasState) ─────────
@@ -124,7 +132,7 @@ export function drawGrid(
   if (!cs.ctx || !showGrid) return;
   const { ctx, width, height, zoom, camX, camY } = cs;
   const GRID = 20;
-  const step = (snapToGrid ? gridSize : GRID) * zoom;
+  const step = drawnGridStep(snapToGrid, gridSize, GRID) * zoom;
   if (step < 4) return;
 
   ctx.strokeStyle = paletteOf(cs).gridMinor;

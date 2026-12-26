@@ -1,6 +1,6 @@
 import type { Point, Wall } from '$lib/models/types';
 import { formatLength } from '$lib/stores/settings';
-import { SNAP } from './canvasInteraction';
+import { arrowStep } from './canvasInteraction';
 import { isNudgeKey, nudgeDelta, nudgedOpeningPosition, type NudgeKey, type NudgeUnits } from './nudge';
 import { projectOntoWall } from './wallProjection';
 
@@ -29,13 +29,13 @@ export function cursorKeyOf(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'meta
 
 /**
  * How far one key press moves the cursor. Plain arrows take the step the pointer would snap to:
- * the grid size, or 10 cm with the grid step off or snapping off. Shift takes 1 m, rounded to
+ * the grid size, or 10 cm with a finer grid, the grid step off or snapping off. Shift takes 1 m, rounded to
  * whole grid steps so the cursor stays on the grid. Alt takes 1 cm (half an inch in feet and
  * inches) and is exact.
  */
 export function cursorStep(snapping: CursorSnapping, modifier: CursorModifier, units: NudgeUnits): CursorStep {
   if (modifier === 'fine') return { step: units === 'imperial' ? 1.27 : 1, exact: true };
-  const grid = snapping.enabled && snapping.snapToGrid && snapping.gridSize > 0 ? snapping.gridSize : SNAP;
+  const grid = arrowStep(snapping.enabled && snapping.snapToGrid, snapping.gridSize);
   if (modifier === 'large') return { step: Math.max(1, Math.round(100 / grid)) * grid, exact: false };
   return { step: grid, exact: false };
 }

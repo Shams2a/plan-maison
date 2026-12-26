@@ -58,6 +58,7 @@ async function edit() {
 }
 
 beforeEach(async () => {
+  projectSettings.update(settings => ({ ...settings, wallMeasureMode: 'centerline' }));
   local = mockStorage();
   posted = []; listener = null; shown = 0;
   parent = { postMessage: (message, origin) => { posted.push({ message: structuredClone(message), origin }); } };

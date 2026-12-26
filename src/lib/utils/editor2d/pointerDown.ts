@@ -3,6 +3,7 @@
 // recorded in the component's state and carried on in pointerMove.ts.
 import type { Editor2D } from './context';
 import type { Point, Annotation } from '$lib/models/types';
+import { canvasPressed } from '$lib/stores/panelState';
 import { northArrowSelected } from '$lib/stores/northArrow';
 import { elevationPickMode, selectedElementId, selectedElementIds, selectedRoomId, elevationWallId, doorJoinMode, joinScanDoors, addTextAnnotation, addAnnotation, addColumn, placingColumn, addEntourageItem, placingEntourageId, addStair, placingStair, beginUndoGroup, addFurniture, rotateFurniture, endUndoGroup, addWall, findGroupForElement, addDoor, selectedTool, addWindow } from '$lib/stores/project';
 import { pressPipe, pressPipeTool } from '$lib/works/pipes/pipePointer';
@@ -43,6 +44,7 @@ export function onMouseDown(ed: Editor2D, e: MouseEvent) {
   if (e.button === 0 && e.detail >= 2 && sameSelectionPress(ed, e)) return;
   ed.selectionPress = null;
   ed.canvasGestureActive = true;
+  canvasPressed.set(true);
   ed.canvasPressPosition = { x: e.clientX, y: e.clientY };
   // Choosing a wall for the elevation view is looking, not editing: that click goes on as usual.
   const looking = ed.viewOnly && !ed.pickingElevation;

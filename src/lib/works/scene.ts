@@ -13,13 +13,14 @@ export function workMaterial(status: WorkStatus): THREE.MeshStandardMaterial {
   return material;
 }
 
-/** Tint the doors and windows that go or come. Their objects carry `userData.pick` with the element id. */
-export function tintOpeningWorks(floor: Floor, group: THREE.Group): void {
+/** Tint the doors, windows, stairs and columns that go or come. Their objects carry `userData.pick` with the element id. */
+export function tintWorks(floor: Floor, group: THREE.Group): void {
   const walls = new Map(floor.walls.map(wall => [wall.id, wall])), marks = new Map<string, WorkStatus>();
   for (const opening of [...floor.doors, ...floor.windows]) {
     const work = openingWork(opening, walls);
     if (work) marks.set(opening.id, work);
   }
+  for (const item of [...floor.stairs ?? [], ...floor.columns ?? []]) if (item.work) marks.set(item.id, item.work);
   if (!marks.size) return;
   for (const child of group.children) {
     const work = marks.get(child.userData.pick?.id);

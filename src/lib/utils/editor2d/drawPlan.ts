@@ -8,9 +8,11 @@ import type { Wall, Door, Window as Win, FurnitureItem, Floor, Annotation, Stair
 import { currentProject } from '$lib/stores/project';
 import { locale } from '$lib/i18n';
 import { furnitureCaption } from '$lib/i18n/furnitureNames';
+import { askingScale } from '$lib/works/planImport';
 import { drawFitMarkers } from '$lib/utils/backgroundImageFit';
 import { drawDoorDistanceDimensions as _drawDoorDistanceDimensions, drawWindowDistanceDimensions as _drawWindowDistanceDimensions, drawWall as _drawWall, drawDoorOnWall as _drawDoorOnWall, drawWindowOnWall as _drawWindowOnWall, drawFurnitureItem, drawPersistedMeasurements as _drawPersistedMeasurements, drawAnnotation as _drawAnnotation, drawAnnotations as _drawAnnotations, drawTextAnnotations as _drawTextAnnotations, drawWallJoints as _drawWallJoints, drawSnapPoints as _drawSnapPoints, drawRooms as _drawRooms, drawGuides as _drawGuides, drawStair as _drawStair, drawColumn as _drawColumn, drawFloorBelowGhost as _drawFloorBelowGhost, drawEntourageItems as _drawEntourageItems, drawEntourageGhost as _drawEntourageGhost, drawMinimap as _drawMinimap } from '$lib/utils/canvasRenderer';
-import { drawOpeningWorks } from '$lib/works/draw';
+import { drawObjectWorks, drawOpeningWorks } from '$lib/works/draw';
+import { pieceOwner, worksFloor } from '$lib/works/worksFloor';
 import { drawPipeDraft, drawPipes } from '$lib/works/pipes/pipeDraw';
 import { drawSectionLines } from '$lib/works/section/sectionPlan';
 import { getEntourageDef } from '$lib/utils/entourageCatalog';
@@ -148,15 +150,17 @@ export function draw(ed: Editor2D) {
   if (otherFloorStairs) drawStairVoids(ed.getCS(), otherFloorStairs);
   drawSnapPoints(ed);
 
+  // In Works, what an old and a new wall share is drawn once, as existing. Clicks still find the walls themselves.
+  const drawn = worksFloor(floor), isWallSelected = (id: string) => isSelected(pieceOwner(id));
   if (ed.layerVis.walls) {
-    for (const w of floor.walls) drawWall(ed, w, isSelected(w.id));
-    drawWallJoints(ed, floor, selId);
+    for (const w of drawn.walls) drawWall(ed, w, isWallSelected(w.id));
+    drawWallJoints(ed, drawn, selId);
     drawWallLockMarks(ed.getCS(), floor.walls);
   }
 
   if (ed.showDoors) {
-    for (const d of floor.doors) {
-      const wall = floor.walls.find((w) => w.id === d.wallId);
+    for (const d of drawn.doors) {
+      const wall = drawn.walls.find((w) => w.id === d.wallId);
       if (wall) {
         drawDoorOnWall(ed, wall, d);
         if (isSelected(d.id)) drawOpeningBox(ed, wall, d, '#3b82f6');
@@ -167,8 +171,8 @@ export function draw(ed: Editor2D) {
     }
   }
   if (ed.showWindows) {
-    for (const win of floor.windows) {
-      const wall = floor.walls.find((w) => w.id === win.wallId);
+    for (const win of drawn.windows) {
+      const wall = drawn.walls.find((w) => w.id === win.wallId);
       if (wall) {
         drawWindowOnWall(ed, wall, win);
         if (isSelected(win.id)) drawOpeningBox(ed, wall, win, '#3b82f6');
@@ -177,7 +181,7 @@ export function draw(ed: Editor2D) {
     }
   }
 
-  drawOpeningWorks(ed.getCS(), floor, { doors: ed.showDoors, windows: ed.showWindows });
+  drawOpeningWorks(ed.getCS(), drawn, { doors: ed.showDoors, windows: ed.showWindows });
 
   // Entourage (2D presentation symbols) — under furniture
   if (ed.layerVis.entourage) {
@@ -229,6 +233,8 @@ export function draw(ed: Editor2D) {
     }
   }
 
+  drawObjectWorks(ed.getCS(), floor, { stairs: ed.showStairs, columns: ed.layerVis.columns });
+
   drawPipes(ed.getCS(), floor, ed.currentSelectedId);
   drawPipeDraft(ed);
   drawSectionLines(ed);
@@ -259,7 +265,7 @@ export function draw(ed: Editor2D) {
 
   // Fit to plan: points picked so far, and where the next plan point would snap
   if (ed.isCalibrating) {
-    const next = ed.calPoints.length >= 2 ? magneticSnap(ed, ed.mousePos) : null;
+    const next = ed.calPoints.length >= 2 && !get(askingScale) ? magneticSnap(ed, ed.mousePos) : null;
     drawFitMarkers(ed.ctx, ed.calPoints.map(p => ed.worldToScreen(p.x, p.y)), ed.palette.background, next && ed.worldToScreen(next.x, next.y));
   }
 
