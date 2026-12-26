@@ -42,7 +42,7 @@ Un plan vide propose trois départs : importer un plan, importer un scan ou dess
 
 **Avec un scan, une photo ou une image**, il n'y a pas de traits à lire : Claude regarde la feuille et trace, voir [Transformer un plan en maison avec Claude](#transformer-un-plan-en-maison-avec-claude). On peut aussi suivre les murs à la main.
 
-Limites de la lecture automatique : les murs dessinés d'un seul trait et les murs courbes ne sont pas reconnus, les hauteurs ne figurent pas sur un plan (2,50 m par défaut), et les meubles et escaliers ne sont pas repris. Un PDF qui ne contient qu'un scan se traite comme une photo. Une photo prise de biais n'est pas redressée, seulement tournée : photographier bien à plat au-dessus de la feuille, ou scanner.
+Limites de la lecture automatique : les murs dessinés d'un seul trait et les murs courbes ne sont pas reconnus, les hauteurs ne figurent pas sur un plan (2,80 m par défaut, modifiable ensuite), et les meubles et escaliers ne sont pas repris. Un PDF qui ne contient qu'un scan se traite comme une photo. Une photo prise de biais n'est pas redressée, seulement tournée : photographier bien à plat au-dessus de la feuille, ou scanner.
 
 Les murs se placent au centimètre. Ils s'accrochent aux murs et aux angles déjà dessinés, et un mur droit s'aligne sur les autres angles. Taper un nombre pendant le tracé fixe la longueur.
 
