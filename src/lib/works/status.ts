@@ -26,7 +26,7 @@ export function openingWork(opening: Marked & { wallId: string }, walls: Readonl
 }
 
 export function hasWorks(floor: Floor): boolean {
-  return [...floor.walls, ...floor.doors, ...floor.windows].some(item => item.work);
+  return [...floor.walls, ...floor.doors, ...floor.windows, ...floor.pipes ?? []].some(item => item.work);
 }
 
 /**
@@ -44,7 +44,8 @@ export function floorAtPhase(floor: Floor, phase: WorkPhase): Floor {
   const walls = floor.walls.filter(wall => wall.work !== gone).map(plain);
   const standing = new Set(walls.map(wall => wall.id));
   const openings = <T extends Door | Window>(items: T[]) => items.filter(item => item.work !== gone && standing.has(item.wallId)).map(plain);
-  return { ...floor, walls, doors: openings(floor.doors), windows: openings(floor.windows) };
+  const pipes = floor.pipes && { pipes: floor.pipes.filter(pipe => pipe.work !== gone).map(plain) };
+  return { ...floor, walls, doors: openings(floor.doors), windows: openings(floor.windows), ...pipes };
 }
 
 export function projectAtPhase(project: Project, phase: WorkPhase): Project {
@@ -52,25 +53,27 @@ export function projectAtPhase(project: Project, phase: WorkPhase): Project {
     : { ...project, floors: project.floors.map(floor => floorAtPhase(floor, phase)) };
 }
 
-type Elements = Pick<Floor, 'walls' | 'doors' | 'windows'>;
+type Elements = Pick<Floor, 'walls' | 'doors' | 'windows' | 'pipes'>;
 /** The lists as they are before an edit; the items stay the live objects. */
-export const elementsOf = (floor: Elements): Elements => ({ walls: [...floor.walls], doors: [...floor.doors], windows: [...floor.windows] });
+export const elementsOf = (floor: Elements): Elements => ({ walls: [...floor.walls], doors: [...floor.doors], windows: [...floor.windows], pipes: [...floor.pipes ?? []] });
 
 /**
  * An edit made in the After view belongs to the works: what it added is to be built, and an existing element it
  * deleted is to be demolished instead of lost. An element that was itself to be built is simply gone.
  */
 export function recordAfterEdit(floor: Elements, before: Elements): void {
-  for (const key of ['walls', 'doors', 'windows'] as const) {
+  for (const key of ['walls', 'doors', 'windows', 'pipes'] as const) {
+    if (!floor[key]) continue;
+    const free = key === 'walls' || key === 'pipes'; // not in a wall
     const items = floor[key] as (Marked & { id: string })[], previous = before[key] as (Marked & { id: string })[];
     const known = new Set(previous.map(item => item.id)), kept = new Set(items.map(item => item.id));
     for (const item of items) if (!known.has(item.id)) item.work = 'new';
     const walls = new Set(floor.walls.map(wall => wall.id));
     const deleted = previous.filter(item => !kept.has(item.id) && item.work !== 'new'
-      && (key === 'walls' || walls.has((item as unknown as Door).wallId)));
+      && (free || walls.has((item as unknown as Door).wallId)));
     // An opening deleted along with its wall needs no mark of its own.
     for (const item of deleted) {
-      const wall = key === 'walls' ? undefined : floor.walls.find(w => w.id === (item as unknown as Door).wallId);
+      const wall = free ? undefined : floor.walls.find(w => w.id === (item as unknown as Door).wallId);
       if (wall?.work !== 'demolish') item.work = 'demolish';
     }
     items.push(...deleted);

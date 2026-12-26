@@ -321,7 +321,7 @@
             <div class="flex items-center justify-center h-full text-slate-400">{$t('shortcuts.loading3d')}</div>
           {/if}
         {/if}
-        {#if !$elevationWallId || mode === '3d'}<PhaseBar chat={local} />{/if}
+        {#if !$elevationWallId || mode === '3d'}<PhaseBar chat={local} plan={mode === '2d'} />{/if}
         <PropertiesTab />
         <LookHint />
       </div>

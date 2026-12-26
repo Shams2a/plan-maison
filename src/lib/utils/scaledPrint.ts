@@ -1,3 +1,4 @@
+import { drawPipes } from '$lib/works/pipes/pipeDraw';
 import { drawOpeningWorks } from '$lib/works/draw';
 import { WORK_COLORS } from '$lib/works/status';
 import { openingOutlinesOn } from './projectStairOpenings';
@@ -88,6 +89,7 @@ export function renderPrintPage(canvas: HTMLCanvasElement, project: Project, opt
   otherStairs?.stairs(cs);
   for (const item of floor.stairs ?? []) drawStair(cs, item, false);
   for (const item of floor.columns ?? []) drawColumn(cs, item, false);
+  drawPipes(cs, floor);
   drawAnnotations(cs, floor, null, settings);
   drawPersistedMeasurements(cs, floor, null, settings);
   drawTextAnnotations(cs, floor, null, null);

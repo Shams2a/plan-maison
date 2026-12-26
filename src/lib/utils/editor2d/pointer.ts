@@ -1,6 +1,7 @@
 // The rest of the pointer input on the plan: double-click, the wheel, presses that end outside the
 // canvas or the window, and small steps the press handler shares (Fit to plan clicks, measuring
 // points, telling a second press from a new one). Moved out of FloorPlanCanvas.svelte unchanged.
+import { onPipe } from '$lib/works/pipes/pipePointer';
 import { pinchFactor, wheelReader } from '$lib/works/trackpad';
 import type { Editor2D } from './context';
 import type { Point } from '$lib/models/types';
@@ -78,6 +79,8 @@ export function onDblClick(ed: Editor2D, e: MouseEvent) {
   ed.selectionPress = null;
   // A double-click on the north arrow is not one on the room or note beneath it.
   if (ed.currentTool === 'select' && hitTestNorthArrow(selectionPoint, ed.northPlacement(), ed.zoom, ed.northSelected)) return;
+
+  if (ed.currentTool === 'select' && onPipe(ed, selectionPoint)) return;
 
   // Double-click on horizontal ruler → add horizontal guide
   if (sy < R && sx > R) {

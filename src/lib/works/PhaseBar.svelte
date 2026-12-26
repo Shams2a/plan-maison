@@ -1,15 +1,20 @@
 <script lang="ts">
-  import { activeFloor, currentProject, selectedElementId, selectedElementIds, selectedRoomId } from '$lib/stores/project';
+  import { activeFloor, currentProject, selectedElementId, selectedElementIds, selectedRoomId, selectedTool } from '$lib/stores/project';
   import { workPhase } from './phase';
   import { hasWorks, WORK_COLORS, type WorkPhase } from './status';
   import { w } from './messages';
   import { chatOpen } from './localEditor';
+  import PipeBar from './pipes/PipeBar.svelte';
+  import { PIPE_COLORS, PIPE_FLUIDS } from './pipes/pipes';
+  import { pipesShown } from './pipes/pipeTool';
   import QuantitiesPanel from './QuantitiesPanel.svelte';
 
-  let { chat = false }: { chat?: boolean } = $props();
+  let { chat = false, plan = true }: { chat?: boolean; plan?: boolean } = $props();
   let open = $state(false);
   const phases: WorkPhase[] = ['before', 'works', 'after'];
   const marked = $derived(!!$activeFloor && hasWorks($activeFloor));
+
+  const pipes = $derived(!!$currentProject?.floors.some(floor => floor.pipes?.length));
 
   function choose(phase: WorkPhase) {
     if (phase === $workPhase) return;
@@ -31,14 +36,20 @@
     </div>
     <button type="button" aria-expanded={open} onclick={() => open = !open}
       class="rounded-full border-l border-gray-200 px-3 py-1.5 text-gray-600 hover:bg-gray-100">{$w('quantities')}</button>
+    {#if pipes}<button type="button" aria-pressed={$pipesShown} title={$w($pipesShown ? 'pipesHide' : 'pipesShow')} onclick={() => { selectedElementId.set(null); pipesShown.update(on => !on); }}
+      class="rounded-full border-l border-gray-200 px-3 py-1.5 hover:bg-gray-100 {$pipesShown ? 'text-gray-600' : 'text-gray-400 line-through'}">{$w('pipes')}</button>{/if}
     {#if chat}<button type="button" aria-expanded={$chatOpen} onclick={() => chatOpen.update(on => !on)}
       class="rounded-full bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">{$w('chatOpen')}</button>{/if}
   </div>
-  {#if $workPhase === 'works' && marked}
+  {#if plan && $selectedTool === 'pipe'}<PipeBar />{/if}
+  {#if ($workPhase === 'works' && marked) || (pipes && $pipesShown)}
     <div class="flex gap-3 rounded-full bg-white/90 px-3 py-1 text-[11px] text-gray-700 shadow-sm">
-      {#each ['demolish', 'new'] as const as status (status)}
+      {#if $workPhase === 'works' && marked}{#each ['demolish', 'new'] as const as status (status)}
         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm" style="background:{WORK_COLORS[status].fill}"></span>{$w(status)}</span>
-      {/each}
+      {/each}{/if}
+      {#if pipes && $pipesShown && !(plan && $selectedTool === 'pipe')}{#each PIPE_FLUIDS as fluid (fluid)}
+        <span class="flex items-center gap-1.5"><span class="h-0.5 w-4" style="background:{PIPE_COLORS[fluid]}"></span>{$w(fluid)}</span>
+      {/each}{/if}
     </div>
   {/if}
   {#if open && $currentProject}

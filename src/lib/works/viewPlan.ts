@@ -1,4 +1,5 @@
 import type { Floor, Project, Wall } from '$lib/models/types';
+import { PIPE_COLORS } from './pipes/pipes';
 import { openingWork } from './status';
 
 export interface PlanRegion { x: number; y: number; width: number; height: number }
@@ -21,9 +22,10 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** What the picture has to cover: the imported sheet and every wall, with a margin. */
-export function planBounds(floor: Pick<Floor, 'walls' | 'backgroundImage'>, size?: { width: number; height: number }): PlanRegion {
+export function planBounds(floor: Pick<Floor, 'walls' | 'backgroundImage' | 'pipes'>, size?: { width: number; height: number }): PlanRegion {
   const xs: number[] = [], ys: number[] = [], bg = floor.backgroundImage;
   for (const wall of floor.walls) for (const point of [wall.start, wall.end]) { xs.push(point.x); ys.push(point.y); }
+  for (const pipe of floor.pipes ?? []) for (const point of pipe.points) { xs.push(point.x); ys.push(point.y); }
   if (bg && size) {
     const a = bg.rotation * Math.PI / 180, w = size.width * bg.scale, h = size.height * bg.scale;
     const halfX = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2, halfY = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2;
@@ -71,6 +73,13 @@ export async function drawPlanPicture(project: Project, floorId?: string, region
     const from = along(wall, opening.position - half), to = along(wall, opening.position + half);
     ctx.strokeStyle = openingWork(opening, new Map([[wall.id, wall]])) === 'demolish' ? COLORS.demolish : color; ctx.lineWidth = Math.max(wall.thickness * 0.6, 4 / zoom);
     ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+  }
+  for (const pipe of floor.pipes ?? []) {
+    ctx.strokeStyle = PIPE_COLORS[pipe.fluid]; ctx.lineWidth = Math.max(pipe.diameter / 10, 3 / zoom);
+    ctx.setLineDash(pipe.work === 'demolish' ? [10 / zoom, 6 / zoom] : []);
+    ctx.beginPath(); pipe.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    ctx.setLineDash([]);
+    pipe.points.forEach((p, i) => { const q = pipe.points[i - 1]; if (q && Math.hypot(p.x - q.x, p.y - q.y) < 0.01) { ctx.beginPath(); ctx.arc(p.x, p.y, 8 / zoom, 0, Math.PI * 2); ctx.stroke(); } });
   }
   const mediaType = image ? 'image/jpeg' : 'image/png';
   const data = canvas.toDataURL(mediaType, 0.85).split(',')[1];

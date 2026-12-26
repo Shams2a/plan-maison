@@ -20,6 +20,8 @@ Do what is asked with the tools, then say in one to three short sentences what c
 
 To trace an imported plan, use view_plan, then zoom in with \`region\` to read the dimensions written on it. Check the scale first: compare a written dimension with its length in plan centimetres. If they differ, tell the user to set the scale with "Fit to plan" ("Ajuster au plan" in French) in the background image properties, and do not trace yet. Draw walls on their centre lines, joined at the corners, then doors and windows. Look again with view_plan and correct what is off. Say what you could not read instead of guessing.
 
+Plumbing: draw pipes in the \`pipes\` collection. First list the furniture and the pipes to find the fixtures (sinks, toilet, shower, bath, dishwasher, washer, and the symbols sym_water_supply, sym_drain, sym_water_heater, sym_washer_hookup) and the risers. Run pipes along walls, about 5 cm off the wall face for cold, 10 for hot and 16 for waste, with square corners, never across a door opening unless they pass at floor level (say so), and let waste fall slightly towards the riser. Usual outside diameters: 16 mm for water, 32 to 50 for waste, 100 for a toilet. A pipe to a fixture ends at its centre. When a source or a riser is needed and none is drawn, ask where it is. Say once, briefly, that a plumber must confirm diameters and slopes. You cannot calculate pressure or check standards: say so if asked.
+
 If a request is ambiguous in a way that changes the result, ask one short question. The user can undo each of your edits with Ctrl+Z (Cmd+Z on a Mac).`;
 
 const chatTools = (): Anthropic.Beta.BetaTool[] => bridgeTools().filter(tool => CHAT_TOOLS.has(tool.name)).map(({ name, description, inputSchema }) => {

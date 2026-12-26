@@ -8,7 +8,7 @@ import { settleStacks } from '$lib/utils/furnitureStacking';
 import { writable, derived, get, type Writable } from 'svelte/store';
 import { embedUi } from '$lib/embed/session';
 import { armingStore } from '$lib/utils/armingStore';
-import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView } from '$lib/models/types';
+import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe } from '$lib/models/types';
 import { pruneSavedViews } from '$lib/utils/savedViews';
 import { normalizeNorthAngle } from '$lib/utils/northArrow';
 import { planWallResize, finitePoint, validPositiveDimension, validOpeningPosition, type WallEndpoint } from '$lib/utils/wallEditing';
@@ -96,7 +96,7 @@ export const activeFloor = derived(currentProject, ($p) => {
   return $p.floors.find((f) => f.id === $p.activeFloorId) ?? $p.floors[0] ?? null;
 });
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'furniture' | 'text' | 'measure' | 'annotate';
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'furniture' | 'text' | 'measure' | 'annotate' | 'pipe';
 /** Choosing anything to draw, place, measure or pick on the plan switches "move the view" off; see armingStore. */
 function handOff() { panMode.set(false); }
 /** The same for everything that draws, places or changes the plan; in Look it refuses, so no such tool can be armed. */
@@ -329,7 +329,7 @@ function pruneFloorContext(project: Project) {
   const floor = project.floors.find(f => f.id === project.activeFloorId) ?? project.floors[0];
   if (!floor) return;
   const ids = new Set([floor.walls, floor.doors, floor.windows, floor.furniture, floor.stairs ?? [], floor.columns ?? [], floor.guides ?? [],
-    floor.measurements ?? [], floor.annotations ?? [], floor.textAnnotations ?? [], floor.entourage ?? []].flat().map(item => item.id));
+    floor.measurements ?? [], floor.annotations ?? [], floor.textAnnotations ?? [], floor.entourage ?? [], floor.pipes ?? []].flat().map(item => item.id));
   const prune = (store: Writable<string | null>, known: Set<string>) => {
     const id = get(store);
     if (id !== null && !known.has(id)) store.set(null);
@@ -478,14 +478,28 @@ function refusedByLock(id: string): boolean {
   return true;
 }
 
-/** Mark walls, doors and windows as to be demolished or built; null makes them existing again. One Undo step. */
+/** Mark walls, doors, windows and pipes as to be demolished or built; null makes them existing again. One Undo step. */
 export function setWorkStatus(ids: ReadonlySet<string>, status: WorkStatus | null) {
   mutate((f) => {
-    for (const item of [...f.walls, ...f.doors, ...f.windows]) {
+    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? []]) {
       if (!ids.has(item.id)) continue;
       if (status) item.work = status; else delete item.work;
     }
   }, 'Changed works status');
+}
+
+// --- Plumbing (src/lib/works/pipes/) ---
+export function addPipe(pipe: Omit<Pipe, 'id'>, floorId?: string): string {
+  const id = uid();
+  mutate((f) => { (f.pipes ??= []).push({ id, ...pipe }); }, 'Changed pipes', undefined, floorId);
+  return id;
+}
+
+export function updatePipe(id: string, updates: Partial<Omit<Pipe, 'id'>>) {
+  mutate((f) => {
+    const pipe = f.pipes?.find((item) => item.id === id);
+    if (pipe) Object.assign(pipe, updates);
+  }, 'Changed pipes', coalesceKeyFor('pipe', id, updates));
 }
 
 export function removeWall(id: string) {
@@ -900,6 +914,7 @@ export function removeElement(id: string) {
     if (f.measurements) f.measurements = f.measurements.filter(item => item.id !== id);
     if (f.annotations) f.annotations = f.annotations.filter(item => item.id !== id);
     if (f.entourage) f.entourage = f.entourage.filter((e) => e.id !== id);
+    if (f.pipes) f.pipes = f.pipes.filter((pipe) => pipe.id !== id);
     if (f.groups) f.groups = f.groups.map(group => ({ ...group, elementIds: group.elementIds.filter(itemId => !removedIds.has(itemId)) })).filter(group => group.elementIds.length >= 2);
   }, 'Deleted element');
 }

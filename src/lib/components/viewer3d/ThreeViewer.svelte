@@ -30,6 +30,7 @@
   import { updateOrbitDamping } from '$lib/utils/orbitDamping';
   import { portableRenderSceneJSON } from '$lib/utils/portableRenderScene';
   import { shownFloor, shownProject } from '$lib/works/shownFloor';
+  import { buildPipes } from '$lib/works/pipes/pipeScene';
   import { tintOpeningWorks } from '$lib/works/scene';
   import { floorAtPhase } from '$lib/works/status';
   import { sceneSignature } from '$lib/utils/sceneSignature';
@@ -962,6 +963,7 @@
 
     // Columns
     buildColumns(floor, wallGroup);
+    buildPipes(floor, wallGroup);
 
     applyWallTransparency();
   }
@@ -998,6 +1000,7 @@
       // Each floor with its own building's floors: its stairs rise to, and open, floors of that building only.
       // They have no works colours, so with works in view they stand as finished.
       buildFloorIntoGroup(floorAtPhase(floor, 'after'), group, offset, otherFloorsStyle, stairFloors(project, floor.id));
+      buildPipes(floorAtPhase(floor, 'after'), group, offset);
       // Picking and placement treat solid floors as covering what lies behind them.
       group.traverse(object => { object.userData.stackedFloor = true; });
     });

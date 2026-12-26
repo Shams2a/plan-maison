@@ -4,6 +4,7 @@ import { resolveRoomGeometry } from '$lib/utils/roomDetection';
 import { roomHoles } from '$lib/utils/roomNesting';
 import { interiorRoomArea } from '$lib/utils/interiorArea';
 import { wallPathProfile } from '$lib/utils/wallProfiles';
+import { pipeQuantities, type PipeQuantity } from './pipes/pipes';
 import { floorAtPhase, openingWork, type WorkStatus } from './status';
 
 /** Metres, m² and m³. Wall areas are one face, openings taken off. */
@@ -20,6 +21,8 @@ export interface FloorQuantities {
   /** Floor area between the wall faces; null when a room could not be measured. */
   floorBefore: number | null; floorAfter: number | null;
   roomsBefore: number; roomsAfter: number;
+  /** Metres of pipe by fluid, diameter in mm and works status, vertical parts included. */
+  pipes: PipeQuantity[];
 }
 export type WorkTotals = Omit<FloorQuantities, 'floorId' | 'name'>;
 export interface WorkQuantities { units: 'metres'; floors: FloorQuantities[]; totals: WorkTotals }
@@ -64,7 +67,7 @@ function floorArea(floor: Floor): { area: number | null; rooms: number } {
   return { area, rooms: faces.length };
 }
 
-function floorQuantities(floor: Floor): WorkTotals {
+function floorQuantities(floor: Floor): Omit<WorkTotals, 'pipes'> {
   const before = floorArea(floorAtPhase(floor, 'before')), after = floorArea(floorAtPhase(floor, 'after')), built = wallQuantities(floor, 'new');
   return {
     demolished: wallQuantities(floor, 'demolish'), built: { ...built, faces: built.area * 2 },
@@ -90,8 +93,8 @@ export function workQuantities(project: Project): WorkQuantities {
   const floors = project.floors.map(floor => ({ floor, totals: floorQuantities(floor) }));
   return {
     units: 'metres',
-    floors: floors.map(({ floor, totals }) => ({ floorId: floor.id, name: floor.name, ...rounded(totals) })),
-    totals: rounded(floors.map(item => item.totals).reduce(add)),
+    floors: floors.map(({ floor, totals }) => ({ floorId: floor.id, name: floor.name, ...rounded(totals), pipes: pipeQuantities([floor]) })),
+    totals: { ...rounded(floors.map(item => item.totals).reduce(add)), pipes: pipeQuantities(project.floors) },
   };
 }
 
@@ -101,6 +104,7 @@ export function listWorks(project: Project) {
     const walls = new Map(floor.walls.map(wall => [wall.id, wall]));
     return [
       ...floor.walls.filter(wall => wall.work).map(wall => ({ floorId: floor.id, kind: 'wall', id: wall.id, work: wall.work! })),
+      ...(floor.pipes ?? []).filter(pipe => pipe.work).map(pipe => ({ floorId: floor.id, kind: 'pipe', id: pipe.id, work: pipe.work! })),
       ...(['doors', 'windows'] as const).flatMap(key => (floor[key] as (Door | Window)[]).flatMap(item => {
         const work = openingWork(item, walls);
         return work ? [{ floorId: floor.id, kind: key.slice(0, -1), id: item.id, wallId: item.wallId, work }] : [];

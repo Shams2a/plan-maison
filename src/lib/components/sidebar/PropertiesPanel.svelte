@@ -48,6 +48,7 @@
   import RoomWallColor from './RoomWallColor.svelte';
 
   import { shownFloor } from '$lib/works/shownFloor';
+  import PipeFields from '$lib/works/pipes/PipeFields.svelte';
   import WorkStatusField from '$lib/works/WorkStatusField.svelte';
   let floor = $state<Floor | null>(null);
   let selId: string | null = $state(null);
@@ -76,6 +77,7 @@
   let wallSideTab = $state<'interior' | 'exterior'>('interior');
   let selectedWall = $derived(floor?.walls?.find(w => w.id === selId) ?? null);
   let selectedDoor = $derived(floor?.doors?.find(d => d.id === selId) ?? null);
+  let selectedPipe = $derived(floor?.pipes?.find(pipe => pipe.id === selId) ?? null);
   let selectedWindow = $derived(floor?.windows?.find(w => w.id === selId) ?? null);
   let selectedFurniture = $derived(floor?.furniture?.find(f => f.id === selId) ?? null);
   let selectedStair = $derived(floor?.stairs?.find(s => s.id === selId) ?? null);
@@ -441,7 +443,7 @@
 
   // The north arrow belongs to the project, not to a floor; it is selected on the 2D plan only.
   let northSelected = $derived(!is3D && $northArrowSelected && !!$currentProject?.north);
-  let hasSelection = $derived(!!selectedWall || !!selectedDoor || !!selectedWindow || !!selectedFurniture || !!selectedRoom || !!selectedStair || !!selectedColumn || !!selectedTextAnnotation || !!selectedEntourage || northSelected || (!is3D && hasBgImage));
+  let hasSelection = $derived(!!selectedWall || !!selectedDoor || !!selectedWindow || !!selectedFurniture || !!selectedRoom || !!selectedStair || !!selectedColumn || !!selectedTextAnnotation || !!selectedEntourage || !!selectedPipe || northSelected || (!is3D && hasBgImage));
   // The tab that brings this panel back (PropertiesTab) shows while this is false.
   $effect(() => { propertiesInUse.set(hasSelection); });
 </script>
@@ -1127,6 +1129,8 @@
         <input type="number" value={selectedStair.rotation} step="any" oninput={onStairRotation} onblur={onStairRotation} class="w-full px-2 py-1 border border-gray-200 rounded text-sm" />
       </label>
     </div>
+  {:else if selectedPipe}
+    <PipeFields pipe={selectedPipe} />
   {:else if selectedColumn}
     <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
       <span class="w-6 h-6 bg-gray-200 rounded flex items-center justify-center text-xs">🏛️</span>

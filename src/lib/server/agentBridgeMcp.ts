@@ -11,13 +11,13 @@ export const BRIDGE_MCP_INSTRUCTIONS =
   'targeted ops over replace_project. Renovation: a wall, door or window without `work` is existing; work:"demolish" goes, ' +
   'work:"new" is to be built. For a renovation change never remove or move an existing element: mark it with set_work and ' +
   'add the new one with work:"new". An opening in a marked wall follows its wall. The plan does not know which walls carry ' +
-  'load: say so when demolition is discussed.';
+  'load: say so when demolition is discussed. Pipes are a layout only: no pressure, flow or code check. Two vertical points share x and y. Pipes connect where points of the same fluid meet in x, y and z.';
 
 const opSchema = {
   type: 'object',
   description: 'One of: {op:"update", id, set:{field: value|null}} (null removes an optional field); ' +
     '{op:"add", floorId, collection, item:{id, ...}} (wall: start:{x,y}, end:{x,y}, thickness, height, work?; ' +
-    'door: wallId, position 0-1 along the wall to its centre, width, height, type, work?; window: the same and sillHeight); {op:"remove", id}; {op:"updateFloor", floorId, set:{name|level|elevation|slabThickness}}',
+    'door: wallId, position 0-1 along the wall to its centre, width, height, type, work?; window: the same and sillHeight; pipes: fluid cold|hot|waste, diameter in mm, points:[{x,y,z}, …] in plan cm with z the height above the floor, work?); {op:"remove", id}; {op:"updateFloor", floorId, set:{name|level|elevation|slabThickness}}',
   properties: { op: { type: 'string', enum: ['update', 'add', 'remove', 'updateFloor'] } }, required: ['op'],
 };
 const projectId = { type: 'string', description: 'Optional: only act if this project is the one open' };
@@ -27,15 +27,15 @@ export function bridgeTools() {
     { name: 'status', annotations: { readOnlyHint: true }, description: 'Which editor tabs are connected and which project each has open.', inputSchema: { type: 'object', properties: {} } },
     { name: 'get_project', annotations: { readOnlyHint: true }, description: 'The open project: a summary (floors, rooms, element counts) by default, or the full JSON without large images/attachments with full=true.',
       inputSchema: { type: 'object', properties: { full: { type: 'boolean' }, projectId } } },
-    { name: 'list_elements', annotations: { readOnlyHint: true }, description: 'Elements of the open project, compact. Filter by floorId, collection (walls, doors, windows, furniture, stairs, columns, rooms, guides, measurements, annotations, textAnnotations, entourage) and query (matches id, catalogId, name, label).',
+    { name: 'list_elements', annotations: { readOnlyHint: true }, description: 'Elements of the open project, compact. Filter by floorId, collection (walls, doors, windows, furniture, stairs, columns, rooms, guides, measurements, annotations, textAnnotations, entourage, pipes) and query (matches id, catalogId, name, label).',
       inputSchema: { type: 'object', properties: { floorId: { type: 'string' }, collection: { type: 'string' }, query: { type: 'string' }, limit: { type: 'number' }, projectId } } },
     { name: 'edit_project', description: 'Apply operations to the open project as ONE Undo step (all or nothing). Returns the changed ids.',
       inputSchema: { type: 'object', properties: { ops: { type: 'array', items: opSchema }, description: { type: 'string', description: 'Undo history label' }, projectId }, required: ['ops'] } },
-    { name: 'get_works', annotations: { readOnlyHint: true }, description: 'Renovation works of the open project: every wall, door and window marked demolish or new, and the quantities per floor and in total in metres, m² and m³ (walls down and up, openings to wall up and to cut, floor area before and after). Use these figures; do not work out your own.',
+    { name: 'get_works', annotations: { readOnlyHint: true }, description: 'Renovation works of the open project: every wall, door, window and pipe marked demolish or new, and the quantities per floor and in total in metres, m² and m³ (walls down and up, openings to wall up and to cut, floor area before and after, metres of pipe by fluid and diameter). Use these figures; do not work out your own.',
       inputSchema: { type: 'object', properties: { projectId } } },
-    { name: 'view_plan', annotations: { readOnlyHint: true }, description: 'A picture of one floor: the imported plan sheet, if any, with the drawn walls (blue; amber to demolish, red to build), doors (green) and windows (cyan) over it. The answer says how pixels map to plan centimetres. Give region (centimetres) to zoom in, for example to read dimensions. Needs an open tab.',
+    { name: 'view_plan', annotations: { readOnlyHint: true }, description: 'A picture of one floor: the imported plan sheet, if any, with the drawn walls (blue; amber to demolish, red to build), doors (green), windows (cyan) and pipes (thin lines: blue cold water, red hot water, brown drain; a ring is a vertical part) over it. The answer says how pixels map to plan centimetres. Give region (centimetres) to zoom in, for example to read dimensions. Needs an open tab.',
       inputSchema: { type: 'object', properties: { floorId: { type: 'string' }, region: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }, required: ['x', 'y', 'width', 'height'] }, projectId } } },
-    { name: 'set_work', description: 'Mark walls, doors and windows as "demolish", "new" (to be built) or "existing" (no works), as ONE Undo step (all or nothing).',
+    { name: 'set_work', description: 'Mark walls, doors, windows and pipes as "demolish", "new" (to be built) or "existing" (no works), as ONE Undo step (all or nothing).',
       inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, status: { type: 'string', enum: ['existing', 'demolish', 'new'] }, projectId }, required: ['ids', 'status'] } },
     { name: 'replace_project', description: 'Replace the open project with a full project JSON (same id), as one Undo step. With open=true a project with another id is opened instead, after the current plan is saved; an id the library already holds opens as a copy with a new id (see "opened"). Use for regenerated plans; prefer edit_project for changes.',
       inputSchema: { type: 'object', properties: { project: { type: 'object' }, open: { type: 'boolean' }, description: { type: 'string' }, projectId: { type: 'string', description: 'Optional: the project id open in the tab that should do this' } }, required: ['project'] } },

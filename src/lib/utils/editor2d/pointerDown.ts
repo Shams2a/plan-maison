@@ -5,6 +5,7 @@ import type { Editor2D } from './context';
 import type { Point, Annotation } from '$lib/models/types';
 import { northArrowSelected } from '$lib/stores/northArrow';
 import { elevationPickMode, selectedElementId, selectedElementIds, selectedRoomId, elevationWallId, doorJoinMode, joinScanDoors, addTextAnnotation, addAnnotation, addColumn, placingColumn, addEntourageItem, placingEntourageId, addStair, placingStair, beginUndoGroup, addFurniture, rotateFurniture, endUndoGroup, addWall, findGroupForElement, addDoor, selectedTool, addWindow } from '$lib/stores/project';
+import { pressPipe, pressPipeTool } from '$lib/works/pipes/pipePointer';
 import { backgroundContains } from '$lib/utils/backgroundImageFit';
 import { entourageAspect } from '$lib/utils/canvasRenderer';
 import { lineEndAt, type LineEnd } from '$lib/utils/dimensionEditing';
@@ -146,6 +147,8 @@ export function onMouseDown(ed: Editor2D, e: MouseEvent) {
     return;
   }
 
+  if (tool === 'pipe') { pressPipeTool(ed, wp, isRepeatWallPress(ed, e)); return; }
+
   if (ed.measuring) {
     placeMeasurementPoint(ed, wp);
     return;
@@ -237,6 +240,8 @@ export function onMouseDown(ed: Editor2D, e: MouseEvent) {
       return;
     }
   }
+
+  if (tool === 'select' && ed.currentFloor && !e.shiftKey && pressPipe(ed, e, wp)) { clearAuxiliarySelection(ed); return; }
 
   // Measurement click detection (select + drag)
   if (tool === 'select' && ed.currentFloor) {

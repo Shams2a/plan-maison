@@ -24,6 +24,7 @@
   import { floorElementCount } from '$lib/utils/elementPlaces'; import { roomPolygonsStore } from '$lib/stores/roomGeometry';
   import { detectOuterWalls } from '$lib/utils/outerWalls';
   import { getMaterial } from '$lib/utils/materials';
+  import { finishPipe } from '$lib/works/pipes/pipePointer';
   import { shownFloor, shownProject } from '$lib/works/shownFloor'; import { workPhase } from '$lib/works/phase';
   import { viewOnly, beforeLook } from '$lib/stores/viewOnly';
   import type { NudgeKey } from '$lib/utils/nudge';
@@ -512,7 +513,7 @@
     const unsub5 = placingRotation.subscribe((r) => { currentPlacingRotation = r; markDirty(); });
     const unsub6 = selectedTool.subscribe((t) => {
       if (t !== currentTool) {
-        pointerMove.finishCanvasGesture(ed);
+        pointerMove.finishCanvasGesture(ed); finishPipe();
         if (joinMode) doorJoinMode.set(null);
         // Stair/column arming belongs to the select tool; another tool's click must not place one.
         placingStair.set(false);

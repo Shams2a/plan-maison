@@ -1,3 +1,5 @@
+import { drawPipes } from '$lib/works/pipes/pipeDraw';
+import { PIPE_COLORS } from '$lib/works/pipes/pipes';
 import { WORK_COLORS } from '$lib/works/status';
 import { drawOpeningWorks } from '$lib/works/draw';
 import { openingOutlinesOn } from './projectStairOpenings';
@@ -318,6 +320,7 @@ export async function exportAsPNG(canvas: HTMLCanvasElement | null, project?: Pr
       otherStairs?.stairs({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY });
       for (const stair of floor.stairs ?? []) drawStair({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, stair, false);
       for (const column of floor.columns ?? []) drawColumn({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, column, false);
+      drawPipes({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor);
       drawPersistedMeasurements({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor, null, get(projectSettings));
       ctx.restore();
       drawAnnotations({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor, null, get(projectSettings));
@@ -544,6 +547,13 @@ export function exportAsSVG(project: Project, language: Locale = 'en', visibilit
   if (otherStairs) paths+=`<g data-stairs-arriving="">${canvasSymbolSvg(ctx=>otherStairs.stairs({ctx,width:pad*2,height:pad*2,zoom:1,camX:minX,camY:minY}))}</g>\n`;
   for (const stair of floor.stairs ?? []) {
     paths+=`<g data-stair="${escapeXml(stair.id)}">${canvasSymbolSvg(ctx=>drawStair({ctx,width:pad*2,height:pad*2,zoom:1,camX:minX,camY:minY},stair,false))}</g>\n`;
+  }
+  for (const pipe of floor.pipes ?? []) {
+    const at = pipe.points.map(p => ({ x: p.x - minX + pad, y: p.y - minY + pad }));
+    const width = Math.max(2.5, pipe.diameter / 10), line = `fill="none" stroke-linecap="round" stroke-linejoin="round" points="${at.map(p => `${p.x},${p.y}`).join(' ')}"`;
+    if (pipe.work) paths += `  <polyline ${line} stroke="${WORK_COLORS[pipe.work].fill}" stroke-opacity="0.4" stroke-width="${width + 8}"/>\n`;
+    paths += `  <polyline ${line} stroke="${PIPE_COLORS[pipe.fluid]}" stroke-width="${width}"${pipe.work === 'demolish' ? ' stroke-dasharray="8 7"' : ''}/>\n`;
+    at.forEach((p, i) => { if (i && Math.hypot(p.x - at[i - 1].x, p.y - at[i - 1].y) < 0.01) paths += `  <circle cx="${p.x}" cy="${p.y}" r="6" fill="#ffffff" stroke="${PIPE_COLORS[pipe.fluid]}" stroke-width="2.5"/>\n`; });
   }
   for (const column of floor.columns ?? []) {
     const x = column.position.x - minX + pad, y = column.position.y - minY + pad;
@@ -820,6 +830,7 @@ function renderPDF(project: Project, preparedImages: ReadonlyMap<string,HTMLImag
   otherStairs?.stairs({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY });
       for (const stair of floor.stairs ?? []) drawStair({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, stair, false);
   for (const column of floor.columns ?? []) drawColumn({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, column, false);
+      drawPipes({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor);
   drawPersistedMeasurements({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor, null, get(projectSettings));
   ctx.restore();
   drawAnnotations({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor, null, get(projectSettings));

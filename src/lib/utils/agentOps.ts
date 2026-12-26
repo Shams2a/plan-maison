@@ -17,7 +17,7 @@ export type AgentOp =
   | { op: 'updateFloor'; floorId: string; set: Record<string, unknown> };
 
 export const ELEMENT_COLLECTIONS = ['walls', 'doors', 'windows', 'furniture', 'stairs', 'columns', 'rooms', 'guides',
-  'measurements', 'annotations', 'textAnnotations', 'entourage'] as const;
+  'measurements', 'annotations', 'textAnnotations', 'entourage', 'pipes'] as const;
 export type ElementCollection = typeof ELEMENT_COLLECTIONS[number];
 /** Floor fields an agent may change; geometry lives in the element lists. */
 const FLOOR_FIELDS = new Set(['name', 'level', 'elevation', 'slabThickness']);
@@ -47,7 +47,7 @@ export function applyAgentOps(project: Project, ops: AgentOp[]): { project: Proj
       const found = findElement(next, String(op.id));
       if (!found) throw new AgentOpError(`${where}: no element with id "${op.id}".`);
       if (!op.set || typeof op.set !== 'object' || 'id' in op.set) throw new AgentOpError(`${where}: "set" must be an object of fields (not "id").`);
-      if ('work' in op.set && !['walls', 'doors', 'windows'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors and windows have a works status.`);
+      if ('work' in op.set && !['walls', 'doors', 'windows', 'pipes'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors, windows and pipes have a works status.`);
       // null removes an optional field (e.g. a width override); everything else replaces the field
       const item = { ...found.item };
       for (const [k, v] of Object.entries(op.set)) { if (v === null) delete item[k]; else item[k] = v; }
@@ -121,7 +121,7 @@ export function listElements(project: Project, filter: { floorId?: string; colle
     for (const collection of ELEMENT_COLLECTIONS) {
       if (filter.collection && collection !== filter.collection) continue;
       for (const item of floor[collection] ?? []) {
-        const text = [item.id, item.catalogId, item.name, item.sourceCategory, item.text, item.type].filter(Boolean).join(' ').toLowerCase();
+        const text = [item.id, item.catalogId, item.name, item.sourceCategory, item.text, item.type, item.fluid].filter(Boolean).join(' ').toLowerCase();
         if (q && !text.includes(q)) continue;
         const { dataUrl, details, ...rest } = item;
         out.push({ floorId: floor.id, collection, ...rest });

@@ -55,6 +55,19 @@ Limites :
 - Meubles, escaliers et poteaux n'ont pas de statut de travaux.
 - Le plan ne sait pas quels murs sont porteurs.
 
+## Tracer la plomberie
+
+**Construire → Dessiner un tuyau**, puis choisir eau froide (bleu), eau chaude (rouge) ou évacuation (brun) et le diamètre.
+
+- Cliquer au départ, à chaque coude, puis double-cliquer pour terminer. Entrée ou Échap terminent aussi, Retour arrière enlève le dernier coude.
+- Le tracé longe les murs et accroche les éviers, la douche, les symboles de plomberie et les tuyaux du même type.
+- **Vertical** place en un clic une colonne du sol au plafond. Elle apparaît comme un rond sur le plan.
+- Sélectionner un tuyau pour déplacer ses coudes, changer son diamètre, ses hauteurs ou son statut de travaux.
+- Le bouton **Plomberie**, en haut du plan, masque ou affiche les tuyaux, en 2D, en 3D et dans les exports.
+- **Quantités** donne les mètres à poser, à déposer et en place, par diamètre, parties verticales comprises.
+
+En 3D, les tuyaux fins sont grossis pour rester visibles, et se devinent à travers les murs. C'est un tracé : ni pression, ni débit, ni conformité aux normes. Un plombier confirme les diamètres et les pentes.
+
 ## Utiliser un autre agent (MCP)
 
 `npm run maison` doit tourner. Avec l'éditeur ouvert, les changements apparaissent en direct et s'annulent avec Ctrl+Z.

@@ -137,5 +137,5 @@ export function whereNames(rows: readonly NamedRow[], words: PlaceWords): string
 export function floorElementCount(floor: Floor | null | undefined): number {
   if (!floor) return 0;
   return [floor.walls, floor.doors, floor.windows, floor.furniture, floor.entourage, floor.stairs, floor.columns,
-    floor.guides, floor.measurements, floor.annotations, floor.textAnnotations].reduce((sum, list) => sum + (list?.length ?? 0), 0);
+    floor.guides, floor.measurements, floor.annotations, floor.textAnnotations, floor.pipes].reduce((sum, list) => sum + (list?.length ?? 0), 0);
 }

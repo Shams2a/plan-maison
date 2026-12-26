@@ -107,6 +107,14 @@ export function exportDXF(project: Project, language: Locale = 'en', visibility:
     }
   }
 
+  // One layer per fluid; in the works view what goes and what comes are apart.
+  const pipeLayers = new Set<string>();
+  for (const pipe of floor.pipes ?? []) {
+    const layer = `PIPES_${pipe.fluid.toUpperCase()}${pipe.work ? `_${pipe.work.toUpperCase()}` : ''}`;
+    if (!pipeLayers.has(layer)) { d.addLayer(layer, { cold: 5, hot: 1, waste: 34 }[pipe.fluid], pipe.work === 'demolish' ? 'DASHED' : 'CONTINUOUS'); pipeLayers.add(layer); }
+    d.setActiveLayer(layer); d.drawPolyline(pipe.points.map(p => [p.x, -p.y]));
+  }
+
   const textLayers = new Set<string>();
   for (const note of floor.textAnnotations ?? []) {
     const raw = note.color || '#1e293b';

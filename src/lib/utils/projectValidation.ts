@@ -1,4 +1,5 @@
-import type { Project, DetailKind } from '$lib/models/types';
+import type { Project, DetailKind, PipeFluid } from '$lib/models/types';
+import { PIPE_DEFAULTS, PIPE_FLUIDS } from '$lib/works/pipes/pipes';
 import { validateItemDetails, validateRetainedDetailState } from './itemDetails';
 import { refreshLegacyFurnitureCategories } from './legacyFurnitureCategories';
 import { validateCustomModelDefinitions } from './customModelDefinitions';
@@ -194,6 +195,16 @@ export function readProject(value: unknown): Project {
       text(item.defId, `${path}.defId`, true); positioned(item, path); positive(item.width, `${path}.width`);
       if (item.opacity !== undefined) number(item.opacity, `${path}.opacity`, 0, 1);
       booleans(item, ['locked'], path);
+    });
+    if (floor.pipes !== undefined) elements('pipes', (item, path) => {
+      choice(item.fluid, [...PIPE_FLUIDS], `${path}.fluid`);
+      defaults(item, { diameter: PIPE_DEFAULTS[item.fluid as PipeFluid].diameter }); positive(item.diameter, `${path}.diameter`);
+      if (!Array.isArray(item.points) || item.points.length < 2) fail(`${path}.points`, 'must be an array');
+      for (const [i, p] of item.points.entries()) {
+        point(p, `${path}.points[${i}]`); defaults(p, { z: PIPE_DEFAULTS[item.fluid as PipeFluid].z }); number(p.z, `${path}.points[${i}].z`);
+      }
+      strings(item, ['material'], path);
+      if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
     });
     if (floor.backgroundImage !== undefined) {
       const bg = record(floor.backgroundImage, `${path}.backgroundImage`), bgPath = `${path}.backgroundImage`;

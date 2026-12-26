@@ -239,6 +239,25 @@ export interface CustomEntourageDef {
   aspect: number; // height / width
 }
 
+export type PipeFluid = 'cold' | 'hot' | 'waste';
+/** Plan centimetres; z is the height of the pipe's centre above the floor surface. */
+export interface PipePoint { x: number; y: number; z: number }
+/**
+ * One run of pipe. Every point has its own height, so slopes and vertical parts are real lengths. Pipes of one fluid are
+ * connected where they meet in x, y and z.
+ */
+export interface Pipe {
+  id: string;
+  fluid: PipeFluid;
+  /** Outside diameter in millimetres. */
+  diameter: number;
+  points: PipePoint[];
+  /** Copper, PER, PVC…: free text, not used by the editor. */
+  material?: string;
+  /** Works status, as for walls. */
+  work?: 'demolish' | 'new';
+}
+
 export interface Floor {
   id: string;
   name: string;
@@ -261,6 +280,8 @@ export interface Floor {
   textAnnotations: TextAnnotation[];
   groups: ElementGroup[];
   entourage?: EntourageItem[];
+  /** Web editor only: the plumbing layer (src/lib/works/pipes/). Absent when nothing was drawn. */
+  pipes?: Pipe[];
   /** The building this floor stands in (see Building); absent (or, in a host's file, anything but nonempty text) = the first building. A site's id marks the plot's own floor. */
   buildingId?: string;
   /**

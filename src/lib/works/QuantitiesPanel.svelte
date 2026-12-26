@@ -24,6 +24,7 @@
     if (up.windows) list.push([$w('newWindows'), String(up.windows)]);
     if (closed.count) list.push([$w('closed'), `${closed.count} · ${area(closed.area)}`]);
     if (cut.count) list.push([$w('cut'), `${cut.count} · ${area(cut.area)}`]);
+    for (const pipe of shown.pipes) list.push([`${$w(pipe.fluid)} Ø ${pipe.diameter}, ${$w(({ new: 'pipeLay', demolish: 'pipeRemove', existing: 'pipeKept' } as const)[pipe.work])}`, formatLength(pipe.length * 100, units)]);
     list.push([$w('floorBefore'), area(floorBefore)], [$w('floorAfter'), area(floorAfter)]);
     // The house formats use a point; French writes a comma.
     return $locale === 'fr' ? list.map(([name, value]): [string, string] => [name, value.replace(/(\d)\.(\d)/g, '$1,$2')]) : list;
