@@ -3,8 +3,10 @@
   import { workPhase } from './phase';
   import { hasWorks, WORK_COLORS, type WorkPhase } from './status';
   import { w } from './messages';
+  import { chatOpen } from './localEditor';
   import QuantitiesPanel from './QuantitiesPanel.svelte';
 
+  let { chat = false }: { chat?: boolean } = $props();
   let open = $state(false);
   const phases: WorkPhase[] = ['before', 'works', 'after'];
   const marked = $derived(!!$activeFloor && hasWorks($activeFloor));
@@ -29,6 +31,8 @@
     </div>
     <button type="button" aria-expanded={open} onclick={() => open = !open}
       class="rounded-full border-l border-gray-200 px-3 py-1.5 text-gray-600 hover:bg-gray-100">{$w('quantities')}</button>
+    {#if chat}<button type="button" aria-expanded={$chatOpen} onclick={() => chatOpen.update(on => !on)}
+      class="rounded-full bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">{$w('chatOpen')}</button>{/if}
   </div>
   {#if $workPhase === 'works' && marked}
     <div class="flex gap-3 rounded-full bg-white/90 px-3 py-1 text-[11px] text-gray-700 shadow-sm">

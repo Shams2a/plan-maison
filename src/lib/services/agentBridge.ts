@@ -39,6 +39,7 @@ export async function answerAgentRequest(req: Pick<AgentRequest, 'kind' | 'args'
     case 'summary': return summarizeProject(project);
     case 'get': return leanProject(project);
     case 'works': return { items: listWorks(project), quantities: workQuantities(project) };
+    case 'view': return (await import('$lib/works/viewPlan')).drawPlanPicture(project, req.args.floorId, req.args.region);
     case 'list': return listElements(project, req.args);
     case 'apply': {
       const description = typeof req.args.description === 'string' ? req.args.description.slice(0, 80) : 'Agent edit';
@@ -81,10 +82,11 @@ export async function answerAgentRequest(req: Pick<AgentRequest, 'kind' | 'args'
 /**
  * Tab side of the local agent bridge (docs/agent-bridge.md). In `npm run dev` the editor connects to the dev server,
  * answers agent requests against the open project — reads, and edits applied as one Undo step each — and reports
- * completed saves (mirrored to a folder when the server has OPENPLAN3D_MIRROR_DIR). Inactive in production builds.
+ * completed saves (mirrored to a folder when the server has OPENPLAN3D_MIRROR_DIR). A production build connects only when its server
+ * says it is the local one (PUBLIC_LOCAL_BRIDGE, set by `npm run maison`).
  */
-export function startAgentBridge(): () => void {
-  if (!dev || typeof window === 'undefined' || typeof EventSource === 'undefined') return () => {};
+export function startAgentBridge(enabled = dev): () => void {
+  if (!enabled || typeof window === 'undefined' || typeof EventSource === 'undefined') return () => {};
   const tab = (crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
   const post = (path: 'reply' | 'saved', body: unknown) =>
     fetch(resolve(`/agent-bridge/${path}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});

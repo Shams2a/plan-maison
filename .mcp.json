@@ -2,7 +2,7 @@
   "mcpServers": {
     "plan-maison": {
       "type": "http",
-      "url": "http://localhost:5173/agent-bridge/mcp"
+      "url": "http://localhost:47300/agent-bridge/mcp"
     }
   }
 }

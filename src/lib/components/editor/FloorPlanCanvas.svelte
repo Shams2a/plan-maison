@@ -1186,7 +1186,7 @@
   {/if}
   <!-- Mini-map -->
   {#if showMinimap && currentFloor && hasPlanContent(currentFloor)}
-    <canvas
+    <canvas data-advanced
       bind:this={minimapCanvas}
       aria-label={$t('canvasHints.minimap')}
       width="180"
@@ -1228,7 +1228,7 @@
      </span>
     {/if}
    </div>
-   <div data-testid="view-switches" class="flex gap-3 bg-white/80 rounded px-2 py-1">
+   <div data-testid="view-switches" data-advanced class="flex gap-3 bg-white/80 rounded px-2 py-1">
     <button class="hover:text-gray-700" onclick={() => showGrid = !showGrid} title={$t('canvasDisplay.gridHint')} aria-pressed={showGrid}>
       {showGrid ? '▦' : '▢'} {$t('canvasDisplay.grid')}
     </button>

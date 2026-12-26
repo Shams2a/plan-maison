@@ -1,5 +1,6 @@
 import { BridgeError, request, status, type BridgeKind } from './agentBridge';
 import { AgentOpError } from '$lib/utils/agentOps';
+import type { PlanPicture } from '$lib/works/viewPlan';
 
 /** MCP server (streamable HTTP, stateless) for the local agent bridge: read and edit the project open in the editor. */
 export const BRIDGE_MCP_SERVER_INFO = { name: 'openplan3d-local', version: '0.1.0' };
@@ -32,6 +33,8 @@ export function bridgeTools() {
       inputSchema: { type: 'object', properties: { ops: { type: 'array', items: opSchema }, description: { type: 'string', description: 'Undo history label' }, projectId }, required: ['ops'] } },
     { name: 'get_works', annotations: { readOnlyHint: true }, description: 'Renovation works of the open project: every wall, door and window marked demolish or new, and the quantities per floor and in total in metres, m² and m³ (walls down and up, openings to wall up and to cut, floor area before and after). Use these figures; do not work out your own.',
       inputSchema: { type: 'object', properties: { projectId } } },
+    { name: 'view_plan', annotations: { readOnlyHint: true }, description: 'A picture of one floor: the imported plan sheet, if any, with the drawn walls (blue; amber to demolish, red to build), doors (green) and windows (cyan) over it. The answer says how pixels map to plan centimetres. Give region (centimetres) to zoom in, for example to read dimensions. Needs an open tab.',
+      inputSchema: { type: 'object', properties: { floorId: { type: 'string' }, region: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }, required: ['x', 'y', 'width', 'height'] }, projectId } } },
     { name: 'set_work', description: 'Mark walls, doors and windows as "demolish", "new" (to be built) or "existing" (no works), as ONE Undo step (all or nothing).',
       inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, status: { type: 'string', enum: ['existing', 'demolish', 'new'] }, projectId }, required: ['ids', 'status'] } },
     { name: 'replace_project', description: 'Replace the open project with a full project JSON (same id), as one Undo step. With open=true a project with another id is opened instead, after the current plan is saved; an id the library already holds opens as a copy with a new id (see "opened"). Use for regenerated plans; prefer edit_project for changes.',
@@ -60,6 +63,7 @@ async function callTool(name: string, args: Record<string, any>) {
       if (!Array.isArray(args.ops)) throw new ToolError('"ops" must be an array.');
       return relay('apply', args);
     case 'get_works': return relay('works', { projectId: args.projectId });
+    case 'view_plan': return relay('view', { projectId: args.projectId, floorId: args.floorId, region: args.region });
     case 'set_work': {
       if (!Array.isArray(args.ids) || !args.ids.length) throw new ToolError('"ids" must be a non-empty array.');
       if (!['existing', 'demolish', 'new'].includes(args.status)) throw new ToolError('"status" must be existing, demolish or new.');
@@ -90,6 +94,11 @@ export async function handleBridgeMcpMessage(message: any): Promise<Record<strin
   else if (method === 'tools/call') {
     try {
       const value = await callTool(String(params.name), params.arguments && typeof params.arguments === 'object' ? params.arguments : {});
+      if (params.name === 'view_plan') {
+        const { data, mediaType, ...mapping } = value as PlanPicture;
+        const text = JSON.stringify({ ...mapping, toPlan: 'x = originX + pixelX * cmPerPixel, y = originY + pixelY * cmPerPixel' });
+        return { jsonrpc: '2.0', id, result: { content: [{ type: 'image', data, mimeType: mediaType }, { type: 'text', text }], isError: false } };
+      }
       const structured = Array.isArray(value) ? { items: value } : value; // structuredContent must be an object
       result = { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }], structuredContent: structured, isError: false };
     } catch (error) {

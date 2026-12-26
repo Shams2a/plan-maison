@@ -4,20 +4,38 @@ Version personnelle d'[openPlan3D](https://github.com/laanlabs/openPlan3D) (lice
 
 ## Démarrer
 
-Il faut [Node.js](https://nodejs.org) 24. Dans le dossier du projet :
+La première fois, il faut [Node.js](https://nodejs.org) 24 et un terminal ouvert dans le dossier du projet :
 
 ```sh
-npm ci            # la première fois seulement
+npm ci
 npm run maison
 ```
 
-Puis ouvrir <http://localhost:5173>. Tout reste sur l'ordinateur : le plan est gardé par le navigateur, et chaque enregistrement est aussi écrit dans le dossier `mes-plans/`. Les statistiques d'usage d'openPlan3D sont coupées.
+L'éditeur se prépare, puis s'ouvre dans le navigateur sur <http://localhost:47300/editor>. Sur un Mac, un fichier **Plan maison.command** est aussi créé sur le Bureau : les fois suivantes, un double-clic suffit. La fenêtre de terminal doit rester ouverte pendant l'utilisation ; la fermer arrête l'outil.
+
+L'éditeur rouvre toujours le dernier plan. Utiliser toujours le même navigateur, car c'est lui qui garde les plans ; une copie de chacun est écrite dans `mes-plans/`. Si le dossier du projet est déplacé, relancer `npm run maison` une fois. Les statistiques d'usage d'openPlan3D sont coupées.
+
+## Demander à Claude
+
+Le bouton **Demander à Claude** ouvre une conversation à côté du plan. La première fois, il demande une clé API, à créer dans la [Console Claude](https://platform.claude.com/settings/keys). Elle est facturée à l'usage, à part d'un abonnement Claude, et le coût approximatif s'affiche sous la conversation. Les abonnements Max, Ultra et Team donnent des crédits API mensuels, à activer dans les réglages de facturation de claude.ai.
+
+- Sélectionner un mur, puis demander « démolis ce mur ».
+- Importer un plan, vérifier l'échelle, puis demander « retrace les murs du plan ». Toujours contrôler le résultat.
+- Chaque modification s'annule avec Ctrl+Z (Cmd+Z sur Mac).
+
+La clé est gardée dans `~/.config/plan-maison/claude-api-key`, lisible par ce seul compte. Les messages et le contenu du plan ouvert, y compris le document importé, sont envoyés à Anthropic à chaque demande. Claude ne peut ni ouvrir ni supprimer d'autres plans. Une conversation n'est pas conservée quand on ferme le panneau.
+
+## Outils avancés
+
+Certains outils sont masqués : étiquette de texte, poteaux, aimantation, liste des éléments, versions, surfaces, mini-carte, exports techniques et rendu par IA. **Afficher tous les outils**, en bas de la colonne de gauche, les fait revenir.
 
 ## Partir d'un plan PDF
 
 1. **Construire → Importer un plan**, choisir le PDF (ou une image), puis la page.
 2. Le plan est placé comme s'il était au 1/100. Dans les propriétés de l'image de fond, **Ajuster au plan** : cliquer les deux bouts d'une cote connue et saisir sa vraie longueur.
-3. Verrouiller l'image et tracer les murs par-dessus.
+3. Verrouiller l'image et tracer les murs par-dessus, ou demander à Claude de le faire.
+
+Un scan LiDAR d'iPhone s'importe avec **Construire → Importer RoomPlan** (fichier .json ou .zip).
 
 ## Préparer les travaux
 
@@ -37,16 +55,18 @@ Limites :
 - Meubles, escaliers et poteaux n'ont pas de statut de travaux.
 - Le plan ne sait pas quels murs sont porteurs.
 
-## Modifier le plan avec un agent (MCP)
+## Utiliser un autre agent (MCP)
 
 `npm run maison` doit tourner. Avec l'éditeur ouvert, les changements apparaissent en direct et s'annulent avec Ctrl+Z.
 
-- **Claude Code** lancé dans ce dossier trouve le connecteur tout seul (`.mcp.json`). Ailleurs : `claude mcp add --transport http plan-maison http://localhost:5173/agent-bridge/mcp`
-- **Autre client MCP** : adresse `http://localhost:5173/agent-bridge/mcp`, transport HTTP.
+Ce n'est utile que pour un agent extérieur : le bouton **Demander à Claude** n'en a pas besoin.
+
+- **Claude Code** lancé dans ce dossier trouve le connecteur tout seul (`.mcp.json`). Ailleurs : `claude mcp add --transport http plan-maison http://localhost:47300/agent-bridge/mcp`
+- **Autre client MCP** : adresse `http://localhost:47300/agent-bridge/mcp`, transport HTTP.
 
 Le connecteur n'accepte que les programmes de cet ordinateur. Exemples de demandes : « Démolis la cloison entre la cuisine et le salon et donne-moi les quantités », « Ajoute une porte de 83 cm au milieu du mur de la chambre ».
 
-Outils ajoutés à ceux d'openPlan3D : `get_works` (éléments marqués et quantités) et `set_work` (existant, à démolir, à créer). Le reste est décrit dans [agent-bridge.md](agent-bridge.md).
+Outils ajoutés à ceux d'openPlan3D : `get_works` (éléments marqués et quantités), `set_work` (existant, à démolir, à créer) et `view_plan` (une image du plan). Le reste est décrit dans [agent-bridge.md](agent-bridge.md).
 
 ## Suivre les mises à jour d'openPlan3D
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { allTools } from '$lib/works/simpleUi';
   import PdfImport from '$lib/works/PdfImport.svelte';
   import { w } from '$lib/works/messages';
   import { t } from '$lib/i18n';
@@ -310,7 +311,7 @@
           </div>
         </button>
 
-        <div class="flex gap-2">
+        <div data-advanced class="flex gap-2">
           <button
             class="flex-1 flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm transition-colors {columnArmed('round') ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}"
             aria-pressed={columnArmed('round')}
@@ -338,7 +339,7 @@
         </div>
 
         <h3 class="text-xs font-semibold text-gray-400 uppercase mb-2 mt-3">{$t('buildTools.annotate')}</h3>
-        <button
+        <button data-advanced
           class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {currentTool === 'text' ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}"
           onclick={() => setTool('text')}
         >
@@ -459,6 +460,8 @@
             {/each}
           </div>
         {/if}
+        <button type="button" aria-pressed={$allTools} class="mt-4 w-full px-1 py-2 text-left text-xs text-gray-500 underline hover:text-gray-700"
+          onclick={() => allTools.update(on => !on)}>{$w($allTools ? 'allToolsHide' : 'allToolsShow')}</button>
       </div>
 
     {:else if activeTab === 'rooms'}

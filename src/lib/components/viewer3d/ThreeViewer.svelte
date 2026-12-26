@@ -1333,7 +1333,7 @@
   {#if editReady}<EditOverlay bind:this={editOverlay} viewer={editViewer} mode={editOverlayMode} />{/if}
   <div class="absolute bottom-16 left-4 z-10 max-w-xs">
     {#if renderExportMessage}<p role="status" class="mb-2 rounded bg-black/80 p-2 text-xs text-white">{renderExportLabels[renderExportMessage] ? $t(renderExportLabels[renderExportMessage]) : renderExportMessage}</p>{/if}
-    <button class="rounded bg-black/70 px-3 py-2 text-sm text-white hover:bg-black/80" onclick={exportBlenderScene}
+    <button data-advanced class="rounded bg-black/70 px-3 py-2 text-sm text-white hover:bg-black/80" onclick={exportBlenderScene}
       title={$t('viewerExport.help')}>{$t('viewerExport.button')}</button>
   </div>
   {#if showAllFloors && currentFloor}
@@ -1493,7 +1493,7 @@
       <div class="flex items-center justify-between px-3 py-2 border-b border-gray-700">
         <span class="text-white text-sm font-medium">{$t('viewerCamera.title')}</span>
         <div class="flex gap-2">
-          <button class="text-xs text-blue-400 hover:text-blue-300" hidden={isEmbedded()} onclick={() => { cancelAIRender(); aiRenderOpen = !aiRenderOpen; }}>
+          <button data-advanced class="text-xs text-blue-400 hover:text-blue-300" hidden={isEmbedded()} onclick={() => { cancelAIRender(); aiRenderOpen = !aiRenderOpen; }}>
             {aiRenderOpen ? $t('viewerAI.hide') : $t('viewerAI.show')}
           </button>
           <button class="text-gray-400 hover:text-white text-lg leading-none" onclick={closeCamera} aria-label={$t('viewerCamera.close')}>✕</button>

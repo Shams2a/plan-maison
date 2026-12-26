@@ -36,6 +36,13 @@
   import ElevationView from '$lib/components/editor/ElevationView.svelte';
   import PrintLayout from '$lib/components/editor/PrintLayout.svelte';
   import PhaseBar from '$lib/works/PhaseBar.svelte';
+  import ChatPanel from '$lib/works/ChatPanel.svelte';
+  import { chatOpen, openLatestPlan } from '$lib/works/localEditor';
+  import { dev } from '$app/env';
+  import * as env from '$app/env/public';
+
+  // The server on the user's own computer: it has the agent bridge and the Claude chat.
+  const local = dev || env.PUBLIC_LOCAL_BRIDGE === 'true';
   import OnboardingTooltip from '$lib/components/OnboardingTooltip.svelte';
   import LookHint from '$lib/components/editor/LookHint.svelte';
   import { viewOnly, startEditorMode } from '$lib/stores/viewOnly';
@@ -179,6 +186,8 @@
           await autoSave();
           replaceState(resolve(`/editor?id=${p.id}`), page.state);
         }
+      } else if (local && await openLatestPlan()) {
+        replaceState(resolve(`/editor?id=${get(currentProject)!.id}`), page.state);
       } else {
         const p = createDefaultProject();
         loadProject(p);
@@ -209,7 +218,7 @@
     const embedded = isEmbedded();
     const stopEmbedded = embedded ? startEmbedded() : (void initializeEditor(), () => {});
     // Local agent bridge (dev server only): agents read and edit this project; see docs/agent-bridge.md.
-    const stopAgentBridge = startAgentBridge();
+    const stopAgentBridge = startAgentBridge(local && !embedded);
     // Imports can replace the active project from either sidebar or toolbar.
     // Keep reloads pointed at that project once initial route loading is complete.
     const stopSyncProjectUrl = currentProject.subscribe((project) => {
@@ -312,13 +321,14 @@
             <div class="flex items-center justify-center h-full text-slate-400">{$t('shortcuts.loading3d')}</div>
           {/if}
         {/if}
-        {#if !$elevationWallId || mode === '3d'}<PhaseBar />{/if}
+        {#if !$elevationWallId || mode === '3d'}<PhaseBar chat={local} />{/if}
         <PropertiesTab />
         <LookHint />
       </div>
       {#if showLayers && mode === '2d'}
         <ElementListPanel onClose={() => { showLayers = false; document.querySelector<HTMLElement>('[data-element-list-toggle]')?.focus(); }} />
       {/if}
+      {#if local && $chatOpen}<ChatPanel onClose={() => chatOpen.set(false)} />{/if}
       <PropertiesPanel is3D={mode === '3d'} />
       <PropertiesEmpty is3D={mode === '3d'} />
     </div>

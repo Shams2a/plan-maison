@@ -17,6 +17,18 @@ const en = {
   pdfFailed: 'This PDF could not be read. Check that it is not damaged or protected by a password.',
   pdfScale: 'Placed as if printed at 1:100. Check it with “Fit to plan” in the background image properties, on a dimension you know.',
   importPlan: 'Import a plan', importPlanHelp: 'PDF or image, behind the drawing',
+  chat: 'Claude', chatOpen: 'Ask Claude', chatNew: 'New conversation', chatAsk: 'Ask for a change to the plan…', chatSend: 'Send', chatStop: 'Stop', chatWorking: 'Claude is working…',
+  chatModel: 'Model', chatCost: 'Approximate cost of this conversation, billed to your API key', stepRead: 'Looks at the plan', stepEdit: 'Changes the plan',
+  chatIntro: 'Say what you want in plain words. Claude changes the plan in front of you, and Ctrl+Z undoes it. Select a wall to say “this wall”.',
+  chatTry1: 'Draw a room of 5 m by 4 m with a door and a window', chatTry2: 'Demolish the selected wall and give me the quantities', chatTry3: 'Trace the walls of the plan I imported',
+  keyIntro: 'Claude can change the plan for you. It needs an API key, billed by use and separate from a Claude subscription.',
+  keyStep1: 'Create a key in the Claude Console', keyStep2: 'Paste it here. It is only asked once.', keyLabel: 'API key', keySave: 'Save the key', keyChecking: 'Checking…', keyChange: 'Change the key',
+  keyNote: 'The key stays on this computer. Your messages and the open plan, with the imported sheet, are sent to Anthropic when you ask something.',
+  chat_noKey: 'No API key is saved.', chat_badKey: 'This key was refused. Check that it was copied whole and is still active.',
+  chat_noCredit: 'Your API account has no credit left. Add some in the Claude Console, under Billing.', chat_busy: 'Claude is busy or your limit is reached. Try again in a minute.',
+  chat_offline: 'Claude could not be reached. Check the internet connection.', chat_refused: 'Claude declined this request. Start a new conversation and word it differently.',
+  chat_tooLong: 'The answer was cut off. Ask for a smaller change.', chat_tooManySteps: 'Claude stopped after many steps. Check the plan, then say “continue”.', chat_failed: 'Something went wrong. Try again.',
+  allToolsShow: 'Show all tools', allToolsHide: 'Hide expert tools',
 };
 const fr: typeof en = {
   view: 'État de la maison', before: 'Avant', works: 'Travaux', after: 'Après',
@@ -34,6 +46,18 @@ const fr: typeof en = {
   pdfFailed: 'Ce PDF n’a pas pu être lu. Vérifiez qu’il n’est ni abîmé ni protégé par un mot de passe.',
   pdfScale: 'Placé comme s’il était imprimé au 1/100. Vérifiez avec « Ajuster au plan » dans les propriétés de l’image de fond, sur une cote connue.',
   importPlan: 'Importer un plan', importPlanHelp: 'PDF ou image, derrière le dessin',
+  chat: 'Claude', chatOpen: 'Demander à Claude', chatNew: 'Nouvelle conversation', chatAsk: 'Demandez une modification du plan…', chatSend: 'Envoyer', chatStop: 'Arrêter', chatWorking: 'Claude travaille…',
+  chatModel: 'Modèle', chatCost: 'Coût approximatif de cette conversation, facturé sur votre clé API', stepRead: 'Regarde le plan', stepEdit: 'Modifie le plan',
+  chatIntro: 'Dites ce que vous voulez avec vos mots. Claude modifie le plan sous vos yeux, et Ctrl+Z annule. Sélectionnez un mur pour dire « ce mur ».',
+  chatTry1: 'Dessine une pièce de 5 m sur 4 m avec une porte et une fenêtre', chatTry2: 'Démolis le mur sélectionné et donne-moi les quantités', chatTry3: 'Retrace les murs du plan que j’ai importé',
+  keyIntro: 'Claude peut modifier le plan à votre place. Il lui faut une clé API, facturée à l’usage et distincte d’un abonnement Claude.',
+  keyStep1: 'Créer une clé dans la Console Claude', keyStep2: 'La coller ici. Elle n’est demandée qu’une fois.', keyLabel: 'Clé API', keySave: 'Enregistrer la clé', keyChecking: 'Vérification…', keyChange: 'Changer la clé',
+  keyNote: 'La clé reste sur cet ordinateur. Vos messages et le plan ouvert, avec le document importé, sont envoyés à Anthropic quand vous posez une question.',
+  chat_noKey: 'Aucune clé API n’est enregistrée.', chat_badKey: 'Cette clé a été refusée. Vérifiez qu’elle est copiée en entier et toujours active.',
+  chat_noCredit: 'Votre compte API n’a plus de crédit. Ajoutez-en dans la Console Claude, rubrique Billing.', chat_busy: 'Claude est très sollicité ou votre limite est atteinte. Réessayez dans une minute.',
+  chat_offline: 'Claude est injoignable. Vérifiez la connexion internet.', chat_refused: 'Claude a refusé cette demande. Commencez une nouvelle conversation et formulez-la autrement.',
+  chat_tooLong: 'La réponse a été coupée. Demandez une modification plus petite.', chat_tooManySteps: 'Claude s’est arrêté après de nombreuses étapes. Vérifiez le plan, puis dites « continue ».', chat_failed: 'Quelque chose n’a pas marché. Réessayez.',
+  allToolsShow: 'Afficher tous les outils', allToolsHide: 'Masquer les outils avancés',
 };
 export type WorkText = keyof typeof en;
 

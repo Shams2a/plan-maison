@@ -1,0 +1,78 @@
+import type { Floor, Project, Wall } from '$lib/models/types';
+import { openingWork } from './status';
+
+export interface PlanRegion { x: number; y: number; width: number; height: number }
+export interface PlanPicture {
+  mediaType: 'image/png' | 'image/jpeg'; data: string; width: number; height: number;
+  /** Plan centimetres of the picture's top left corner, and the centimetres one pixel covers. */
+  originX: number; originY: number; cmPerPixel: number; hasBackground: boolean;
+}
+
+const LONGEST_SIDE = 1568;
+const COLORS = { existing: '#1d4ed8', demolish: '#d97706', new: '#dc2626' };
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('The background image could not be read.'));
+    image.src = url;
+  });
+}
+
+/** What the picture has to cover: the imported sheet and every wall, with a margin. */
+export function planBounds(floor: Pick<Floor, 'walls' | 'backgroundImage'>, size?: { width: number; height: number }): PlanRegion {
+  const xs: number[] = [], ys: number[] = [], bg = floor.backgroundImage;
+  for (const wall of floor.walls) for (const point of [wall.start, wall.end]) { xs.push(point.x); ys.push(point.y); }
+  if (bg && size) {
+    const a = bg.rotation * Math.PI / 180, w = size.width * bg.scale, h = size.height * bg.scale;
+    const halfX = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2, halfY = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2;
+    xs.push(bg.position.x - halfX, bg.position.x + halfX); ys.push(bg.position.y - halfY, bg.position.y + halfY);
+  }
+  if (!xs.length) return { x: 0, y: 0, width: 1000, height: 1000 };
+  const margin = 50, left = Math.min(...xs) - margin, top = Math.min(...ys) - margin;
+  return { x: left, y: top, width: Math.max(...xs) + margin - left, height: Math.max(...ys) + margin - top };
+}
+
+/** A picture of one floor for an agent: the imported sheet with the drawn walls and openings over it. */
+export async function drawPlanPicture(project: Project, floorId?: string, region?: PlanRegion): Promise<PlanPicture> {
+  const floor = project.floors.find(f => f.id === (floorId ?? project.activeFloorId));
+  if (!floor) throw new Error(`No floor "${floorId}".`);
+  if (region && !(region.width > 0 && region.height > 0 && Number.isFinite(region.x) && Number.isFinite(region.y))) throw new Error('"region" needs x, y and a positive width and height, in centimetres.');
+  const bg = floor.backgroundImage, image = bg ? await loadImage(bg.dataUrl) : null;
+  const area = region ?? planBounds(floor, image ? { width: image.naturalWidth, height: image.naturalHeight } : undefined);
+  const zoom = LONGEST_SIDE / Math.max(area.width, area.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(area.width * zoom)); canvas.height = Math.max(1, Math.round(area.height * zoom));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('The plan could not be drawn.');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(zoom, 0, 0, zoom, -area.x * zoom, -area.y * zoom);
+  if (bg && image) {
+    ctx.save();
+    ctx.translate(bg.position.x, bg.position.y); ctx.rotate(bg.rotation * Math.PI / 180);
+    const w = image.naturalWidth * bg.scale, h = image.naturalHeight * bg.scale;
+    ctx.drawImage(image, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  const along = (wall: Wall, t: number) => ({ x: wall.start.x + (wall.end.x - wall.start.x) * t, y: wall.start.y + (wall.end.y - wall.start.y) * t });
+  ctx.globalAlpha = image ? 0.55 : 1;
+  for (const wall of floor.walls) {
+    ctx.strokeStyle = COLORS[wall.work ?? 'existing']; ctx.lineWidth = Math.max(wall.thickness, 3 / zoom);
+    ctx.beginPath(); ctx.moveTo(wall.start.x, wall.start.y);
+    if (wall.curvePoint) ctx.quadraticCurveTo(wall.curvePoint.x, wall.curvePoint.y, wall.end.x, wall.end.y); else ctx.lineTo(wall.end.x, wall.end.y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  for (const [openings, color] of [[floor.doors, '#16a34a'], [floor.windows, '#0891b2']] as const) for (const opening of openings) {
+    const wall = floor.walls.find(w => w.id === opening.wallId);
+    if (!wall) continue;
+    const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) || 1, half = opening.width / 2 / length;
+    const from = along(wall, opening.position - half), to = along(wall, opening.position + half);
+    ctx.strokeStyle = openingWork(opening, new Map([[wall.id, wall]])) === 'demolish' ? COLORS.demolish : color; ctx.lineWidth = Math.max(wall.thickness * 0.6, 4 / zoom);
+    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+  }
+  const mediaType = image ? 'image/jpeg' : 'image/png';
+  const data = canvas.toDataURL(mediaType, 0.85).split(',')[1];
+  return { mediaType, data, width: canvas.width, height: canvas.height, originX: area.x, originY: area.y, cmPerPixel: 1 / zoom, hasBackground: !!image };
+}

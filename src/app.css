@@ -9,6 +9,9 @@ html, body {
   font-family: system-ui, -apple-system, sans-serif;
 }
 
+/* Expert tools, until the user asks for them (src/lib/works/simpleUi.ts) */
+html.simple-ui [data-advanced] { display: none !important; }
+
 /* ── Dark mode transitions ──────────────────────────────────── */
 html {
   color-scheme: light;

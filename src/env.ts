@@ -12,6 +12,8 @@ export const variables = defineEnvVars({
 	HANDOFF_BUCKET: { schema: optional },
 	HANDOFF_CORS_ALLOW_LOCAL: { schema: optional },
 	ASSISTANT_SHARES_ENABLED: { schema: optional },
+	// Set by `npm run maison`: this server is on the user's own computer and has the agent bridge and the Claude chat.
+	PUBLIC_LOCAL_BRIDGE: { public: true, schema: optional },
 	PUBLIC_ENABLE_ANALYTICS: { public: true, schema: optional },
 	// Embed mode (docs/embedding-v1.md): comma-separated origins that may frame the editor and hand it a plan.
 	PUBLIC_EMBED_ALLOWED_ORIGINS: { public: true, schema: optional }

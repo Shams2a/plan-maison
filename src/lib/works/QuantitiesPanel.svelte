@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '$lib/i18n';
   import type { Project } from '$lib/models/types';
   import { formatArea, formatLength, projectSettings } from '$lib/stores/settings';
   import { hasWorks } from './status';
@@ -24,7 +25,8 @@
     if (closed.count) list.push([$w('closed'), `${closed.count} · ${area(closed.area)}`]);
     if (cut.count) list.push([$w('cut'), `${cut.count} · ${area(cut.area)}`]);
     list.push([$w('floorBefore'), area(floorBefore)], [$w('floorAfter'), area(floorAfter)]);
-    return list;
+    // The house formats use a point; French writes a comma.
+    return $locale === 'fr' ? list.map(([name, value]): [string, string] => [name, value.replace(/(\d)\.(\d)/g, '$1,$2')]) : list;
   });
 
   async function copy() {

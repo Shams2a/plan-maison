@@ -142,7 +142,7 @@
           {#if activeTab === 'appearance'}<div class="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-700 dark:bg-slate-300 rounded-t"></div>{/if}
         </button>
         <!-- AI images call an outside service: off while embedded (docs/embedding-v1.md). -->
-        {#if !$embedUi.active}<button
+        {#if !$embedUi.active}<button data-advanced
           class="px-4 py-2 text-sm font-medium transition-colors relative {activeTab === 'ai' ? 'text-slate-800 dark:text-slate-200' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}"
           onclick={() => activeTab = 'ai'}
         >
