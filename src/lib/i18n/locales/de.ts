@@ -1774,6 +1774,7 @@ export const de = {
   "undoAction.viewDelete": "Ansicht gelöscht",
   "undoAction.works": "Baustatus geändert",
   "undoAction.pipes": "Leitungen geändert",
+  "undoAction.roof": "Dach geändert",
   "undoAction.sections": "Schnittlinien geändert",
   "north.heading": "Nordpfeil",
   "north.purpose": "Zeigt im Grundriss, wo Norden ist.",

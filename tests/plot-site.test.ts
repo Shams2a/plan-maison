@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { workPhase } from '$lib/works/phase';
 import { get } from 'svelte/store';
 import { readFileSync } from 'node:fs';
 import type { Floor, Project } from '$lib/models/types';
@@ -139,14 +140,16 @@ describe('the fields stay in the file as written', () => {
     setActiveBuilding('building:garage');
     addWall({ x: 1800, y: 600 }, { x: 2200, y: 600 });
     updateWall('house-n', { thickness: 36 });
+    workPhase.set('before'); // the house as it stands: nothing is marked as works
     addFloor(undefined, 'copy');
     undo(); undo(); undo(); redo(); redo(); redo();
     layerVisibility.update(layers => ({ ...layers, plotBoundary: false })); // a view switch, not a field
     const file: any = saved();
     expect(file.site).toEqual(before.site);
-    expect(file.floors.slice(0, 4).map((floor: any) => floor.roof)).toEqual(before.floors.map((floor: any) => floor.roof));
+    // The storey added on the garage takes its roof up, as written; the others keep theirs.
+    const roofs = before.floors.map((floor: any) => floor.roof), garage = roofs.findIndex((roof: any) => roof?.shape === 'flat');
+    expect(file.floors.map((floor: any) => floor.roof)).toEqual([...roofs.map((roof: any, i: number) => i === garage ? undefined : roof), roofs[garage]]);
     expect(file.floors).toHaveLength(5);
-    expect('roof' in file.floors[4]).toBe(false); // a floor the editor adds has no roof
     expect(JSON.stringify(file)).not.toMatch(/plotBoundary|roofsShown/);
     // The editor still reads them from what it saved.
     expect(plotBoundary(file)).toEqual(SQUARE);

@@ -1,4 +1,5 @@
 import type { Door, Floor, Project, Wall, Window } from '$lib/models/types';
+import { hasRoofWorks, roofAt } from './roof/roof';
 import { worksFloor } from './worksFloor';
 
 /**
@@ -28,7 +29,7 @@ export function openingWork(opening: Marked & { wallId: string }, walls: Readonl
 
 /** Building works, for the colour legend and the quantities. Furniture that moves is not works. */
 export function hasWorks(floor: Floor): boolean {
-  return [...floor.walls, ...floor.doors, ...floor.windows, ...floor.pipes ?? [], ...floor.stairs ?? [], ...floor.columns ?? []].some(item => item.work);
+  return [...floor.walls, ...floor.doors, ...floor.windows, ...floor.pipes ?? [], ...floor.stairs ?? [], ...floor.columns ?? []].some(item => item.work) || hasRoofWorks(floor);
 }
 const hasMarks = (floor: Floor) => hasWorks(floor) || floor.furniture.some(item => item.work);
 
@@ -50,7 +51,8 @@ export function floorAtPhase(floor: Floor, phase: WorkPhase): Floor {
   const walls = at(floor.walls), standing = new Set(walls.map(wall => wall.id));
   const openings = <T extends Door | Window>(items: T[]) => at(items).filter(item => standing.has(item.wallId));
   return { ...floor, walls, doors: openings(floor.doors), windows: openings(floor.windows), furniture: at(floor.furniture),
-    ...floor.stairs && { stairs: at(floor.stairs) }, ...floor.columns && { columns: at(floor.columns) }, ...floor.pipes && { pipes: at(floor.pipes) } };
+    ...floor.stairs && { stairs: at(floor.stairs) }, ...floor.columns && { columns: at(floor.columns) }, ...floor.pipes && { pipes: at(floor.pipes) },
+    ...hasRoofWorks(floor) && { roof: roofAt(floor, phase), roofBefore: undefined } };
 }
 
 /** For everything but the 2D canvas: in `works`, a wall that moved along itself reads as what is really done to it. */

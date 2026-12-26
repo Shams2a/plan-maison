@@ -83,6 +83,18 @@ Limites :
 
 En 3D, les tuyaux fins sont grossis pour rester visibles, et se devinent à travers les murs. C'est un tracé : ni pression, ni débit, ni conformité aux normes. Un plombier confirme les diamètres et les pentes.
 
+## Ajouter un toit
+
+**Construire → Ajouter un toit** pose un toit à deux pans sur le dernier niveau et ouvre la 3D.
+
+- Choisir la forme : 2 pans, 4 pans, 1 pan, plat, demi-croupe ou mansardé. Régler la pente et le débord, et tourner le faîtage.
+- **Toits**, en bas à droite de la 3D, le masque pour voir l'intérieur.
+- Dans « Après », un toit changé ou supprimé est à déposer et le nouveau à créer. Un niveau ajouté au-dessus emporte le toit.
+- **Quantités** donne la surface de couverture, mesurée le long de la pente, débords compris. Le toit apparaît aussi dans les coupes.
+- Pour le modifier plus tard, cliquer de nouveau sur **Ajouter un toit**.
+
+Il couvre le rectangle autour des murs : une maison en L reçoit un seul toit rectangulaire. Il n'y a ni charpente, ni lucarne, ni fenêtre de toit. Agrandir la maison dans « Après » change la surface de toit après travaux, mais ne met rien à déposer ou à créer tant que le toit lui-même n'est pas modifié.
+
 ## Voir la maison en coupe
 
 **Construire → Plan de coupe**, puis cliquer d'un côté de la maison et de l'autre. La ligne traverse toute la maison et tous les étages, et la coupe s'ouvre.
@@ -94,7 +106,7 @@ En 3D, les tuyaux fins sont grossis pour rester visibles, et se devinent à trav
 - **PDF** donne une page A4 ou A3 à une échelle usuelle (1/50, 1/100…), avec les cotes. **Image** donne un PNG.
 - Sur le plan, cliquer une lettre rouvre sa coupe, la glisser fait pivoter la ligne. Les coupes sont enregistrées avec le plan.
 
-La coupe suit les hauteurs du plan : hauteur des murs dans leurs propriétés, hauteur des étages et épaisseur des planchers dans les réglages d'étage. Sans épaisseur renseignée, l'espace entre deux étages est rempli. Un toit n'apparaît que si le fichier importé en contient un. Fondations et charpente ne sont pas dessinées.
+La coupe suit les hauteurs du plan : hauteur des murs dans leurs propriétés, hauteur des étages et épaisseur des planchers dans les réglages d'étage. Sans épaisseur renseignée, l'espace entre deux étages est rempli. Fondations et charpente ne sont pas dessinées.
 
 ## Utiliser un autre agent (MCP)
 

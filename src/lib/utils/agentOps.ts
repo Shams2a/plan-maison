@@ -1,3 +1,4 @@
+import { ROOF_SHAPES, roofOf } from '$lib/utils/plotSite';
 import { openingOutlines } from './stairOpenings';
 import { stairFloors } from './stairFloors';
 import { statedRooms } from './statedRoomArea';
@@ -20,7 +21,7 @@ export const ELEMENT_COLLECTIONS = ['walls', 'doors', 'windows', 'furniture', 's
   'measurements', 'annotations', 'textAnnotations', 'entourage', 'pipes'] as const;
 export type ElementCollection = typeof ELEMENT_COLLECTIONS[number];
 /** Floor fields an agent may change; geometry lives in the element lists. */
-const FLOOR_FIELDS = new Set(['name', 'level', 'elevation', 'slabThickness']);
+const FLOOR_FIELDS = new Set(['name', 'level', 'elevation', 'slabThickness', 'roof']);
 
 export class AgentOpError extends Error {}
 
@@ -71,7 +72,8 @@ export function applyAgentOps(project: Project, ops: AgentOp[]): { project: Proj
       if (!floor) throw new AgentOpError(`${where}: no floor "${op.floorId}".`);
       for (const [k, v] of Object.entries(op.set ?? {})) {
         if (!FLOOR_FIELDS.has(k)) throw new AgentOpError(`${where}: floor field "${k}" can't be set here (allowed: ${[...FLOOR_FIELDS].join(', ')}).`);
-        floor[k] = v;
+        if (k === 'roof' && v !== null && !roofOf({ ...floor, roof: v })) throw new AgentOpError(`${where}: roof must be null or {shape, pitch, overhang, ridge?} with a shape of ${ROOF_SHAPES.join(', ')} and a pitch of 0 to 80 degrees.`);
+        if (k === 'roof' && v === null) delete floor.roof; else floor[k] = v;
       }
       changed.push(floor.id);
     } else throw new AgentOpError(`${where}: unknown op; use update, add, remove or updateFloor.`);

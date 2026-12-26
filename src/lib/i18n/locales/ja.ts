@@ -1774,6 +1774,7 @@ export const ja = {
   "undoAction.viewDelete": "ビューを削除",
   "undoAction.works": "工事区分を変更",
   "undoAction.pipes": "配管を変更",
+  "undoAction.roof": "屋根を変更",
   "undoAction.sections": "断面線を変更",
   "north.heading": "方位記号",
   "north.purpose": "平面図上で、どちらが北かを示します。",

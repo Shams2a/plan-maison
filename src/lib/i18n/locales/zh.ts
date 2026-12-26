@@ -1774,6 +1774,7 @@ export const zh = {
   "undoAction.viewDelete": "删除视图",
   "undoAction.works": "更改施工状态",
   "undoAction.pipes": "更改管道",
+  "undoAction.roof": "已更改屋顶",
   "undoAction.sections": "已更改剖切线",
   "north.heading": "指北针",
   "north.purpose": "在平面图上标明哪边是北。",

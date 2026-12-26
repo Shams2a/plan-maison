@@ -2,7 +2,7 @@ import { getWallEndHeight, getWallStartHeight, type Floor, type Pipe, type Point
 import { floorElevations } from '$lib/utils/floors';
 import { getFurnitureSize } from '$lib/utils/furnitureCatalog';
 import { furnitureElevation } from '$lib/utils/furnitureElevation';
-import { floorRoof } from '$lib/utils/roofGeometry';
+import { roofParts } from '../roof/roofParts';
 import { ceilingHeightAt, roomCeilingPlane } from '$lib/utils/roomCeilingPlane';
 import { resolveRoomGeometry } from '$lib/utils/roomDetection';
 import { roomHoles } from '$lib/utils/roomNesting';
@@ -282,8 +282,8 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x: item.position.x + (x * width * c - y * deep * s) / 2, y: item.position.y + (x * width * s + y * deep * c) / 2 }));
       add('furniture', upright(ring, low, low + height));
     }
-    const roof = floorRoof(floor);
-    if (roof) {
+    for (const roof of roofParts(floor)) {
+      const mark = roof.work && { work: roof.work };
       const base = elevation + roof.eaves, points = roof.solid.points.map(p => ({ ...at(p), z: base + p.z }));
       const slices = roof.solid.faces.flatMap(ring => ring.flatMap((index, i) => {
         const p = points[index], q = points[ring[(i + 1) % ring.length]];
@@ -292,8 +292,8 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
         return [{ u: p.u + (q.u - p.u) * t, z: p.z + (q.z - p.z) * t }];
       }));
       const outline = hull(slices);
-      if (outline.length > 2) cut.push({ kind: 'roof', points: outline });
-      const seen = roof.solid.faces.flatMap(ring => face(ring.map(index => points[index]), { kind: 'roof' }) ?? []);
+      if (outline.length > 2) cut.push({ kind: 'roof', points: outline, ...mark });
+      const seen = roof.solid.faces.flatMap(ring => face(ring.map(index => points[index]), { kind: 'roof', ...mark }) ?? []);
       faces.push(...seen);
       // The highest point in view: the ridge may stand in front of the plane.
       const heights = [...outline, ...seen.flatMap(part => part.points)].map(p => p.z);

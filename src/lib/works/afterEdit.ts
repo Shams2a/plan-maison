@@ -1,4 +1,5 @@
 import type { Floor, Wall } from '$lib/models/types';
+import { recordRoof } from './roof/roof';
 import type { WorkStatus } from './status';
 import { near, openingPoint, openingsOf, sameBuild, sameOpening, samePlace, sameSpans, lineOf, spanOn, union, type Opening, type Span } from './wallLine';
 
@@ -38,10 +39,11 @@ export function recordAfterEdit(floor: Floor, previous: Floor): void {
   const touched = recordWalls(floor, previous, leftId);
   recordOpenings(floor, previous, leftId, touched);
   for (const key of LOOSE) recordLoose(floor, previous, key, leftId);
+  recordRoof(floor, previous);
 }
 
 /** The floor without anything built or placed on it: what stood there before the storey was added. */
-export const emptied = (floor: Floor): Floor => ({ ...floor, walls: [], doors: [], windows: [], furniture: [], stairs: [], columns: [], pipes: [] });
+export const emptied = (floor: Floor): Floor => ({ ...floor, walls: [], doors: [], windows: [], furniture: [], stairs: [], columns: [], pipes: [], roof: undefined, roofBefore: undefined });
 
 /** Whether Before has anything on this floor: a storey the works add has nothing there. */
 export const standsBefore = (floor: Floor) => [...floor.walls, ...openingsOf(floor), ...LOOSE.flatMap(key => (floor[key] ?? []) as Item[])].some(item => item.work !== 'new');

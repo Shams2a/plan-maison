@@ -31,8 +31,13 @@
       if (shown[key].demolished) list.push([$w(`${key}Down`), String(shown[key].demolished)]);
       if (shown[key].built) list.push([$w(`${key}Up`), String(shown[key].built)]);
     }
+    const { roof } = shown;
+    if (roof.demolished) list.push([$w('roofDown'), area(roof.demolished)]);
+    if (roof.built) list.push([$w('roofUp'), area(roof.built)]);
     for (const pipe of shown.pipes) list.push([`${$w(pipe.fluid)} Ø ${pipe.diameter}, ${$w(({ new: 'pipeLay', demolish: 'pipeRemove', existing: 'pipeKept' } as const)[pipe.work])}`, formatLength(pipe.length * 100, units)]);
     list.push([$w('floorBefore'), area(floorBefore)], [$w('floorAfter'), area(floorAfter)]);
+    if (roof.before) list.push([$w('roofBefore'), area(roof.before)]);
+    if (roof.after) list.push([$w('roofAfter'), area(roof.after)]);
     // The house formats use a point; French writes a comma.
     return $locale === 'fr' ? list.map(([name, value]): [string, string] => [name, value.replace(/(\d)\.(\d)/g, '$1,$2')]) : list;
   });

@@ -1774,6 +1774,7 @@ export const fr = {
   "undoAction.viewDelete": "Vue supprimée",
   "undoAction.works": "Statut de travaux modifié",
   "undoAction.pipes": "Tuyaux modifiés",
+  "undoAction.roof": "Toit modifié",
   "undoAction.sections": "Lignes de coupe modifiées",
   "north.heading": "Flèche du nord",
   "north.purpose": "Indique sur le plan où se trouve le nord.",

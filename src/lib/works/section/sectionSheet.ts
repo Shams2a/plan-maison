@@ -50,7 +50,7 @@ export function sectionSheet(drawing: SectionDrawing, mm: number, { length, leve
   for (const { kind, points, work } of [...drawing.cut].sort((a, b) => rank(a.kind) - rank(b.kind))) {
     if (kind === 'furniture') path(points, { closed: true, fill: '#ffffff', stroke: '#7b8491', width: 0.25 * mm });
     // What a roof is made of is not in the file: its outline alone, not a solid mass.
-    else if (kind === 'roof') path(points, { closed: true, fill: '#ffffff', stroke: INK, width: 0.7 * mm });
+    else if (kind === 'roof') path(points, { closed: true, fill: work ? PALE[work] : '#ffffff', stroke: work ? WORK_COLORS[work].stroke : INK, width: 0.7 * mm });
     else { const fill = work ? WORK_COLORS[work].fill : INK; path(points, { closed: true, fill, stroke: work ? WORK_COLORS[work].stroke : fill, width: 0.1 * mm }); }
   }
   for (const { fluid, diameter, points, work } of drawing.pipes) if (points.length === 1) {

@@ -7,7 +7,7 @@
   // "Roofs" beside the other switches of the 3D view of all floors. Offered only in a project file that
   // gives a floor a roof the view can draw (utils/plotSite.ts); with the roofs off, the rooms under them show.
   let { onchange }: { onchange: () => void } = $props();
-  const offered = $derived(hasRoofs($currentProject));
+  const offered = $derived(hasRoofs($currentProject) || !!$currentProject?.floors.some(floor => floor.roofBefore));
 </script>
 
 {#if offered}

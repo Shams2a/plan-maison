@@ -1774,6 +1774,7 @@ export const ko = {
   "undoAction.viewDelete": "보기 삭제",
   "undoAction.works": "공사 상태 변경",
   "undoAction.pipes": "배관 변경",
+  "undoAction.roof": "지붕 변경됨",
   "undoAction.sections": "단면선 변경됨",
   "north.heading": "방위표",
   "north.purpose": "평면도에서 어느 쪽이 북쪽인지 표시합니다.",

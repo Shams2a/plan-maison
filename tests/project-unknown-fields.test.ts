@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { workPhase } from '$lib/works/phase';
 import { get } from 'svelte/store';
 import { readProject } from '$lib/utils/projectValidation';
 import { createDefaultProject, currentProject, addWall, updateWall, undo, redo, renameFloor, updateProjectName, loadProject, addFloor, setActiveFloor } from '$lib/stores/project';
@@ -59,13 +60,15 @@ describe('fields the editor does not know', () => {
     input.site.id = 'site'; input.site.referenceHeight = 112.5;
     const expected = foreign(structuredClone(input));
     loadProject(readProject(input));
+    workPhase.set('before'); // the house as it stands: nothing is marked as works
     addFloor(undefined, 'copy');
     setActiveFloor(input.floors[0].id);
     undo(); redo();
     const saved: any = readProject(JSON.parse(JSON.stringify(get(currentProject))));
-    expect(foreign(saved)).toEqual(expected);
+    // The roof goes up with the storey that was added on top, as the file wrote it.
+    expect(foreign(saved)).toEqual({ ...expected, roof: undefined });
     expect(saved.floors[1].buildingId).toBe('b1');
-    expect('roof' in saved.floors[1]).toBe(false); // a new floor does not copy the roof it does not understand
+    expect(saved.floors[1].roof).toEqual(input.floors[0].roof);
     expect(saved.activeBuildingId).toBe('b1');
   });
 });

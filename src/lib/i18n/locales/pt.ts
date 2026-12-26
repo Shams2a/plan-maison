@@ -1774,6 +1774,7 @@ export const pt = {
   "undoAction.viewDelete": "Vista excluída",
   "undoAction.works": "Estado da obra alterado",
   "undoAction.pipes": "Tubagens alteradas",
+  "undoAction.roof": "Telhado alterado",
   "undoAction.sections": "Linhas de corte alteradas",
   "north.heading": "Seta do norte",
   "north.purpose": "Mostra na planta para que lado fica o norte.",

@@ -1774,6 +1774,7 @@ export const es = {
   "undoAction.viewDelete": "Vista eliminada",
   "undoAction.works": "Estado de obra modificado",
   "undoAction.pipes": "Tuberías modificadas",
+  "undoAction.roof": "Tejado modificado",
   "undoAction.sections": "Líneas de sección modificadas",
   "north.heading": "Flecha del norte",
   "north.purpose": "Indica en el plano hacia dónde está el norte.",

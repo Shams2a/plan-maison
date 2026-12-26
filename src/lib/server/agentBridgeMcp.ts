@@ -17,7 +17,7 @@ const opSchema = {
   type: 'object',
   description: 'One of: {op:"update", id, set:{field: value|null}} (null removes an optional field); ' +
     '{op:"add", floorId, collection, item:{id, ...}} (wall: start:{x,y}, end:{x,y}, thickness, height, work?; ' +
-    'door: wallId, position 0-1 along the wall to its centre, width, height, type, work?; window: the same and sillHeight; pipes: fluid cold|hot|waste, diameter in mm, points:[{x,y,z}, …] in plan cm with z the height above the floor, work?); {op:"remove", id}; {op:"updateFloor", floorId, set:{name|level|elevation|slabThickness}}',
+    'door: wallId, position 0-1 along the wall to its centre, width, height, type, work?; window: the same and sillHeight; pipes: fluid cold|hot|waste, diameter in mm, points:[{x,y,z}, …] in plan cm with z the height above the floor, work?); {op:"remove", id}; {op:"updateFloor", floorId, set:{name|level|elevation|slabThickness|roof}}. A roof belongs to the highest floor: {shape gable|hip|shed|flat|halfHip|mansard|pyramid, pitch in degrees, overhang in cm, ridge x|y}, or null for none',
   properties: { op: { type: 'string', enum: ['update', 'add', 'remove', 'updateFloor'] } }, required: ['op'],
 };
 const projectId = { type: 'string', description: 'Optional: only act if this project is the one open' };

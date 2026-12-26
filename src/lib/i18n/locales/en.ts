@@ -1774,6 +1774,7 @@ export const en = {
   "undoAction.viewDelete": "Deleted view",
   "undoAction.works": "Changed works status",
   "undoAction.pipes": "Changed pipes",
+  "undoAction.roof": "Changed roof",
   "undoAction.sections": "Changed section lines",
   "north.heading": "North arrow",
   "north.purpose": "Shows on the plan which way is north.",

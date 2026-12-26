@@ -26,7 +26,9 @@ import { doorJoin } from '$lib/utils/scanAlignment';
 import { nudgeFloor, type NudgeOutcome } from '$lib/utils/nudge';
 import { workPhase } from '$lib/works/phase';
 import { canJoin, floorAtPhase, type WorkStatus } from '$lib/works/status';
+import { handRoof, putRoof } from '$lib/works/roof/roof';
 import { emptied, recordAfterEdit, recordFloors, standsBefore } from '$lib/works/afterEdit';
+import { roofOf, type RoofSpec } from '$lib/utils/plotSite';
 import { followPipes } from '$lib/works/pipes/pipeFollow';
 import { isWallLocked, lockedWallIds, nextWallLock, outerWallLock, unlockedWallUpdates } from '$lib/utils/wallLock';
 import { noticeWallLocked, showPlanNotice, withdrawUndoNotice } from './planNotice';
@@ -1267,6 +1269,8 @@ export function addFloor(name?: string, seed: FloorSeed = 'outer', position: Flo
       if (after) recordAfterEdit(floor, emptied(floor));
     }
   }
+  // The roof goes up on the walls of the new top storey.
+  if (position === 'top' && neighbour && floor.walls.length) handRoof(neighbour.floor, floor, roofPhase());
   clearFloorContext();
   p.floors.push(floor);
   p.activeFloorId = floor.id;
@@ -1288,6 +1292,29 @@ export function renameFloor(floorId: string, name: string) {
   currentProject.set({ ...p });
 }
 
+/** Which state of the house an edit of the roof belongs to: with the works in view, the finished one. */
+const roofPhase = () => get(workPhase) === 'before' ? 'before' as const : 'after' as const;
+
+/** Give a storey a roof, change it or take it away. Changes in a row share one Undo step. */
+export function setRoof(floorId: string, roof: RoofSpec | null) {
+  mutate((f) => { putRoof(f, roof, roofPhase()); }, 'Changed roof', roof ? `roof:${floorId}` : undefined, floorId);
+}
+
+/** Bring the roof of a lower storey up to `floorId`, which became the top one. True when there was one. */
+export function raiseRoof(floorId: string): boolean {
+  const p = get(currentProject), stack = p ? floorElevations(floorsOfBuilding(p, floorId)) : [], index = stack.findIndex(entry => entry.floor.id === floorId);
+  const lower = stack.slice(0, Math.max(0, index)).findLast(({ floor }) => roofOf(floorAtPhase(floor, roofPhase())));
+  if (!lower) return false;
+  mutate((f) => { handRoof(lower.floor, f, roofPhase()); }, 'Changed roof', undefined, floorId);
+  return true;
+}
+
+/** The top storey goes: its roof comes down on the one below. */
+function lowerRoof(project: Project, floor: Floor) {
+  const stack = floorElevations(floorsOfBuilding(project, floor.id)), index = stack.findIndex(entry => entry.floor === floor);
+  if (index > 0 && index === stack.length - 1) handRoof(floor, stack[index - 1].floor, roofPhase());
+}
+
 export function removeFloor(id: string) {
   if (refusedInLook()) return;
   const p = get(currentProject);
@@ -1300,12 +1327,13 @@ export function removeFloor(id: string) {
   if (get(workPhase) === 'after' && standsBefore(floor)) {
     if (p.activeFloorId === id) clearFloorContext();
     const steps = undoStack.length;
-    mutate((f) => { Object.assign(f, emptied(f)); }, 'Removed floor', undefined, id);
+    mutate((f) => { lowerRoof(p, f); Object.assign(f, emptied(f)); }, 'Removed floor', undefined, id);
     showPlanNotice({ work: 'floorDemolished', tone: 'done', undo: undoStack.length > steps });
     return;
   }
   snapshot('Removed floor');
   if (p.activeFloorId === id) clearFloorContext();
+  lowerRoof(p, floor);
   p.floors = p.floors.filter(f => f.id !== id);
   pruneSavedViews(p); // its saved 3D views go with it, in the same Undo step
   if (p.activeFloorId === id) {

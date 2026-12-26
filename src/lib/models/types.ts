@@ -295,6 +295,8 @@ export interface Floor {
    * shown in 3D only, and read forgivingly (utils/plotSite.ts): whatever the field holds is kept as written.
    */
   roof?: unknown;
+  /** Web editor only: the roof the works take away or replace (src/lib/works/roof/roof.ts). */
+  roofBefore?: unknown;
 }
 
 /**

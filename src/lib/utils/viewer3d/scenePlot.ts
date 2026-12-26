@@ -6,7 +6,9 @@ import type { Floor, Point, Project } from '$lib/models/types';
 import { stackedFloorMaterial, type StackedFloorsStyle } from '$lib/utils/floorStack';
 import { DEPTH_ORDER, depthOffset } from '$lib/utils/depthOrder';
 import { plotBoundary } from '$lib/utils/plotSite';
-import { floorRoof, roofTriangles } from '$lib/utils/roofGeometry';
+import { WORK_COLORS } from '$lib/works/status';
+import { roofParts } from '$lib/works/roof/roofParts';
+import { roofTriangles } from '$lib/utils/roofGeometry';
 import { roofsShown } from '$lib/stores/roofView';
 import { WALL_THICKNESS } from './sceneWalls';
 
@@ -29,13 +31,14 @@ const BOUNDARY_DASH = 60, BOUNDARY_GAP = 30;
  * null) carries no pick tag: a click passes through it to what stands below, as through a ceiling.
  */
 export function buildRoof(floor: Floor, yOffset: number, reference: StackedFloorsStyle | null): THREE.Mesh | null {
-  const roof = floorRoof(floor, WALL_THICKNESS);
+  // With the works in view, the roof to build hides the one it replaces.
+  const roof = roofParts(floor, WALL_THICKNESS).at(-1);
   if (!roof) return null;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(roofTriangles(roof.solid), 3));
   geometry.computeVertexNormals();
   // The underside lies in the plane of the wall tops and of a room's ceiling: the offset lets those win there.
-  const material = new THREE.MeshStandardMaterial({ color: reference ? REFERENCE_ROOF_COLOR : ROOF_COLOR, roughness: 0.9,
+  const material = new THREE.MeshStandardMaterial({ color: reference ? REFERENCE_ROOF_COLOR : roof.work ? WORK_COLORS[roof.work].fill : ROOF_COLOR, roughness: 0.9,
     ...(reference ? stackedFloorMaterial(reference) : {}), ...depthOffset(DEPTH_ORDER.slab) });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.y = yOffset + roof.eaves;
