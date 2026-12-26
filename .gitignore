@@ -32,3 +32,6 @@ vite.config.ts.timestamp-*
 
 # Plans saved by `npm run maison`
 /mes-plans/
+
+# Node.js fetched by the installers
+/.node/

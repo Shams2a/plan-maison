@@ -1,0 +1,3 @@
+# Windows reads batch files with CRLF, a Mac runs scripts with LF: neither is ever converted.
+*.bat -text
+*.command -text
