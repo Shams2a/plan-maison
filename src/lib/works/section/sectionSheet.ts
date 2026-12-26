@@ -35,7 +35,7 @@ export function sectionSheet(drawing: SectionDrawing, mm: number, { length, leve
   const wide = (value: string, letters = size) => value.length * letters * 0.55;
   const boxOf = (points: readonly UZ[]): Rect => ({ left: Math.min(...points.map(p => p.u)), right: Math.max(...points.map(p => p.u)), bottom: Math.min(...points.map(p => p.z)), top: Math.max(...points.map(p => p.z)) });
   /** What letters keep clear of. */
-  const taken: Rect[] = [...drawing.cut.filter(piece => piece.kind !== 'roof'), ...drawing.seen.filter(({ kind }) => kind === 'door' || kind === 'window' || kind === 'stair' || kind === 'furniture')].map(piece => boxOf(piece.points));
+  const taken: Rect[] = [...drawing.cut.filter(piece => piece.kind !== 'roof'), ...drawing.seen.filter(({ kind }) => kind === 'door' || kind === 'window' || kind === 'stair' || kind === 'furniture')].map(piece => ({ ...boxOf(piece.points), light: piece.kind === 'door' || piece.kind === 'window' }));
   for (const { from, to, bottom, top } of drawing.openings) taken.push({ left: from, right: to, bottom, top });
   const runs = drawing.pipes.flatMap(({ points }) => points.length > 1 ? points.slice(1).map((p, i) => boxOf([points[i], p])) : [boxOf(points)]).map(run => grown(run, 0.6 * mm));
   const labels: Shape[] = [];
@@ -43,7 +43,7 @@ export function sectionSheet(drawing: SectionDrawing, mm: number, { length, leve
   const best = (places: Rect[], others: readonly Rect[]) => {
     let found = places[0], cost = Infinity;
     for (const place of places) {
-      const over = others.reduce((sum, other) => sum + shared(place, other), 0);
+      const over = others.reduce((sum, other) => sum + shared(place, other) * (other.light ? 0.1 : 1), 0);
       if (over < cost - 1e-6) { cost = over; found = place; }
       if (!over) break;
     }
@@ -176,7 +176,8 @@ export function sectionSheet(drawing: SectionDrawing, mm: number, { length, leve
     if (upright) text(a.u - 1.7 * mm, (a.z + b.z) / 2, label, { upright: true }); else text((a.u + b.u) / 2, a.z + 1.7 * mm, label);
   }
 }
-interface Rect { left: number; right: number; bottom: number; top: number }
+/** `light`: letters may go over it when there is nothing better, as over a window. */
+interface Rect { left: number; right: number; bottom: number; top: number; light?: boolean }
 const grown = (r: Rect, by: number): Rect => ({ left: r.left - by, right: r.right + by, bottom: r.bottom - by, top: r.top + by });
 const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom));
 
