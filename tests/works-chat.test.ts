@@ -74,7 +74,7 @@ describe('Claude chat', () => {
   it('offers only tools for the open plan and never the choice of another one', async () => {
     script = [{ stop: 'end_turn', blocks: [{ type: 'text', text: 'ok' }] }];
     await run(ask('c2'));
-    expect(seen[0].tools.map((t: any) => t.name)).toEqual(['get_project', 'list_elements', 'edit_project', 'get_works', 'view_plan', 'set_work']);
+    expect(seen[0].tools.map((t: any) => t.name)).toEqual(['get_project', 'list_elements', 'edit_project', 'get_works', 'view_plan', 'set_plan_scale', 'trace_plan', 'set_work']);
     expect(JSON.stringify(seen[0].tools)).not.toContain('"projectId"');
   });
 

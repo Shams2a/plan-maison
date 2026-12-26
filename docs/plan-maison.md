@@ -33,11 +33,16 @@ Certains outils sont masqués : étiquette de texte, poteaux, aimantation, liste
 
 Un plan vide propose trois départs : importer un plan, importer un scan ou dessiner. Un nouveau plan s'ouvre toujours en 2D et dans **Avant**.
 
-Avec un PDF ou une photo :
+**Avec un PDF d'architecte**, l'éditeur lit lui-même la feuille : l'échelle dans les cotes ou le cartouche, puis les murs, les portes, les fenêtres et le nom des pièces.
 
-1. Choisir le fichier, puis la page s'il y en a plusieurs. La feuille entière s'affiche.
-2. Cliquer les deux bouts d'une cote connue et saisir sa vraie longueur en mètres. **Plus tard** garde l'échelle 1/100 ; elle se règle ensuite avec **Ajuster au plan**, dans les propriétés de l'image de fond.
-3. Suivre les murs de la feuille, ou demander à Claude de le faire.
+1. Choisir le fichier, puis la page s'il y en a plusieurs.
+2. Un panneau dit ce qui a été trouvé. **Créer les murs** les dessine d'un coup, **Voir en 3D** montre la maison, **Annuler** revient en arrière.
+3. Si l'échelle n'est pas lisible, cliquer les deux bouts d'une cote connue et saisir sa vraie longueur en mètres. **Plus tard** garde l'échelle 1/100 ; elle se règle ensuite avec **Ajuster au plan**, dans les propriétés de l'image de fond.
+4. Comparer les murs à la feuille derrière, et corriger à la main ou avec Claude.
+
+**Avec un scan, une photo ou une image**, il n'y a pas de traits à lire : Claude regarde la feuille et trace, voir [Transformer un plan en maison avec Claude](#transformer-un-plan-en-maison-avec-claude). On peut aussi suivre les murs à la main.
+
+Limites de la lecture automatique : les murs dessinés d'un seul trait et les murs courbes ne sont pas reconnus, les hauteurs ne figurent pas sur un plan (2,50 m par défaut), et les meubles et escaliers ne sont pas repris. Un PDF qui ne contient qu'un scan se traite comme une photo. Une photo prise de biais n'est pas redressée, seulement tournée : photographier bien à plat au-dessus de la feuille, ou scanner.
 
 Les murs se placent au centimètre. Ils s'accrochent aux murs et aux angles déjà dessinés, et un mur droit s'aligne sur les autres angles. Taper un nombre pendant le tracé fixe la longueur.
 
@@ -108,18 +113,31 @@ Il couvre le rectangle autour des murs : une maison en L reçoit un seul toit re
 
 La coupe suit les hauteurs du plan : hauteur des murs dans leurs propriétés, hauteur des étages et épaisseur des planchers dans les réglages d'étage. Sans épaisseur renseignée, l'espace entre deux étages est rempli. Fondations et charpente ne sont pas dessinées.
 
+## Transformer un plan en maison avec Claude
+
+Claude passe par votre abonnement, sans clé API. Plan maison doit être ouvert dans le navigateur.
+
+**Claude Desktop, une seule fois** : double-cliquer sur `tooling/claude-desktop/Plan maison.mcpb`, puis **Installer**. Si le double-clic n'ouvre rien, glisser le fichier dans **Réglages → Extensions** de Claude Desktop.
+
+Ensuite, mettre le plan dans Téléchargements, sur le Bureau ou dans Documents, et demander par exemple :
+
+> Transforme le plan « Plan RDC.pdf » en maison dans Plan maison.
+
+Claude pose la feuille, lit les cotes, trace les murs, les portes, les fenêtres et nomme les pièces. L'éditeur recale chaque mur sur les traits de la feuille, refuse ceux qu'il n'y voit pas et signale les points douteux. Si le plan est déjà importé dans l'éditeur, il suffit de dire « retrace le plan ouvert ». Chaque étape s'annule avec Ctrl+Z. Toujours comparer le résultat à la feuille.
+
+Sur un Mac, le système peut demander une fois si le Terminal a le droit de lire le dossier Téléchargements : accepter.
+
 ## Utiliser un autre agent (MCP)
 
-`npm run maison` doit tourner. Avec l'éditeur ouvert, les changements apparaissent en direct et s'annulent avec Ctrl+Z.
+`npm run maison` doit tourner. Avec l'éditeur ouvert, les changements apparaissent en direct et s'annulent avec Ctrl+Z. Le bouton **Demander à Claude** n'en a pas besoin.
 
-Ce n'est utile que pour un agent extérieur : le bouton **Demander à Claude** n'en a pas besoin.
-
+- **Claude Desktop** : l'extension ci-dessus.
 - **Claude Code** lancé dans ce dossier trouve le connecteur tout seul (`.mcp.json`). Ailleurs : `claude mcp add --transport http plan-maison http://localhost:47300/agent-bridge/mcp`
 - **Autre client MCP** : adresse `http://localhost:47300/agent-bridge/mcp`, transport HTTP.
 
-Le connecteur n'accepte que les programmes de cet ordinateur. Exemples de demandes : « Démolis la cloison entre la cuisine et le salon et donne-moi les quantités », « Ajoute une porte de 83 cm au milieu du mur de la chambre ».
+Le connecteur n'accepte que les programmes de cet ordinateur, et ne lit que des PDF et des images. Exemples de demandes : « Démolis la cloison entre la cuisine et le salon et donne-moi les quantités », « Ajoute une porte de 83 cm au milieu du mur de la chambre ».
 
-Outils ajoutés à ceux d'openPlan3D : `get_works` (éléments marqués et quantités), `set_work` (existant, à démolir, à créer) et `view_plan` (une image du plan). Le reste est décrit dans [agent-bridge.md](agent-bridge.md).
+Outils ajoutés à ceux d'openPlan3D : `get_works` (éléments marqués et quantités), `set_work` (existant, à démolir, à créer), `view_plan` (une image du plan), `import_plan` (poser un PDF ou une image), `set_plan_scale` (échelle et redressement) et `trace_plan` (murs, ouvertures et pièces, contrôlés sur la feuille). Le reste est décrit dans [agent-bridge.md](agent-bridge.md).
 
 ## Suivre les mises à jour d'openPlan3D
 

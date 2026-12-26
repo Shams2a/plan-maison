@@ -1,4 +1,5 @@
 import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
+import { readSheetLines, type SheetLines } from './trace/sheet';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 /** Longest side of the picture a page becomes. The picture is saved in the project, so it stays moderate. */
@@ -6,10 +7,15 @@ const MAX_PIXELS = 3500;
 /** A PDF point is 1/72 inch of paper; on a 1:100 print one paper centimetre is a metre. */
 const CM_PER_POINT_AT_1_100 = 2.54 / 72 * 100;
 
+export interface PdfPage {
+  dataUrl: string; scale: number;
+  /** What the page is drawn with, when it holds lines rather than a scan, and the picture's pixels per point. */
+  lines: SheetLines | null; zoom: number;
+}
 export interface PdfPlan {
   pages: number;
   /** A page as a picture, and the plan centimetres one pixel covers when the sheet is at 1:100. */
-  render(page: number): Promise<{ dataUrl: string; scale: number }>;
+  render(page: number): Promise<PdfPage>;
   close(): void;
 }
 
@@ -33,7 +39,9 @@ export async function openPdfPlan(file: File): Promise<PdfPlan> {
       const dataUrl = png.length <= 2_000_000 || png.length <= jpeg.length ? png : jpeg;
       canvas.width = canvas.height = 0;
       if (!dataUrl.startsWith('data:image/')) throw new Error('The page could not be drawn.');
-      return { dataUrl, scale: CM_PER_POINT_AT_1_100 / zoom };
+      // Reading the lines is a help: a page it fails on is still a plan to draw over.
+      const lines = await readSheetLines(page, pdfjs.OPS, await pdf.getOptionalContentConfig()).catch(() => null);
+      return { dataUrl, scale: CM_PER_POINT_AT_1_100 / zoom, lines, zoom };
     },
     close() { void task.destroy(); },
   };

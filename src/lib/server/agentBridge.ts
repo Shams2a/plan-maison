@@ -16,7 +16,7 @@ import { readProject } from '$lib/utils/projectValidation';
  * With a mirror folder, agents don't need an open tab: without one, reads and edits work on the mirrored file
  * (same validated operations), and a tab that later opens the project catches up from it (see syncTab).
  */
-export type BridgeKind = 'status' | 'summary' | 'get' | 'list' | 'works' | 'view' | 'apply' | 'replace' | 'library' | 'delete';
+export type BridgeKind = 'status' | 'summary' | 'get' | 'list' | 'works' | 'view' | 'apply' | 'replace' | 'library' | 'delete' | 'sheet' | 'scale' | 'trace';
 interface Tab { id: string; send: (event: string, data: unknown) => void; projectId: string | null; seen: number }
 interface Pending { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
 interface Hub { tabs: Map<string, Tab>; pending: Map<string, Pending>; seq: number; written: Map<string, string>; watching?: string }
@@ -113,6 +113,7 @@ export async function mirroredProjects(dir = mirrorDir()): Promise<{ id: string;
 /** No tab connected: answer from the mirror folder (reads and edits; library operations need a tab). */
 async function viaMirror(kind: BridgeKind, args: Record<string, any>, dir: string) {
   if (kind === 'view') throw new BridgeError('The plan is drawn by the editor: open it in the browser to get a picture.');
+  if (kind === 'sheet' || kind === 'scale' || kind === 'trace') throw new BridgeError('A plan is imported and traced in the editor: open it in the browser and retry.');
   if (kind === 'library' || kind === 'delete') throw new BridgeError('The project library lives in the browser: open the editor tab for this.');
   if (kind === 'replace') {
     const next = readProject(args.project);

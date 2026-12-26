@@ -1,7 +1,8 @@
 import { get, writable } from 'svelte/store';
 import type { BackgroundImage } from '$lib/models/types';
 import { activeFloor, calibrationMode, calibrationPoints, placingFurnitureId, selectedTool, setBackgroundImage } from '$lib/stores/project';
-import type { PdfPlan } from './pdfPlan';
+import type { PdfPage, PdfPlan } from './pdfPlan';
+import { readScale, rememberReading } from './trace/trace';
 
 /** Where a PDF import stands: `choose` while the user picks one of several pages. */
 export type PdfProgress = { step: 'idle' | 'reading' | 'failed' } | { step: 'choose'; pages: number };
@@ -39,24 +40,51 @@ export async function placePdfPage(page: number) {
   const ticket = run;
   pdfProgress.set({ step: 'reading' });
   try {
-    const { dataUrl, scale } = await plan.render(page);
+    const sheet = await plan.render(page);
     if (ticket !== run) return;
     release(); pdfProgress.set({ step: 'idle' });
-    placeSheet(dataUrl, scale);
+    placePdfSheet(sheet);
   } catch { if (ticket === run) { release(); pdfProgress.set({ step: 'failed' }); } }
 }
 
-/** Put a sheet behind the drawing, show all of it, then ask for a distance the user knows. */
-export function placeSheet(dataUrl: string, scale: number) {
+/** Put a sheet behind the drawing and show all of it. Without a scale read on it, ask for a distance the user knows. */
+export function placeSheet(dataUrl: string, scale: number, scaleKnown = false): boolean {
   const image: BackgroundImage = { dataUrl, position: { x: 0, y: 0 }, scale, opacity: 0.4, rotation: 0, locked: false };
   setBackgroundImage(image);
-  if (get(activeFloor)?.backgroundImage?.dataUrl !== dataUrl) return; // refused, in Look for one
+  if (get(activeFloor)?.backgroundImage?.dataUrl !== dataUrl) return false; // refused, in Look for one
   placingFurnitureId.set(null);
   selectedTool.set('select');
+  sheetOffer.set(null);
   calibrationPoints.set([]);
-  calibrationMode.set(true);
-  askingScale.set(dataUrl);
+  calibrationMode.set(!scaleKnown);
+  askingScale.set(scaleKnown ? null : dataUrl);
   frameRequest.update(n => n + 1);
+  unscaled = scaleKnown ? null : { dataUrl, scale };
+  return true;
+}
+
+let unscaled: { dataUrl: string; scale: number } | null = null;
+/** True while the sheet still has the arbitrary size it was imported at. */
+export const scaleIsMissing = (image: BackgroundImage | undefined) => !!image && image.dataUrl === unscaled?.dataUrl && image.scale === unscaled.scale;
+/** The size it was imported at turned out to be the right one. */
+export const scaleIsRight = () => { unscaled = null; };
+
+/** Set while the walls found in the PDF behind the plan wait for a yes; holds the image they were read on. */
+export const sheetOffer = writable<string | null>(null);
+
+/** A PDF page, at the scale its dimensions or its title give. */
+export function placePdfSheet({ dataUrl, scale, lines, zoom }: PdfPage) {
+  const read = lines ? readScale(lines) : null;
+  if (lines) rememberReading(dataUrl, { lines, scale: read, zoom });
+  if (placeSheet(dataUrl, read ? read.cmPerPoint / zoom : scale, !!read) && read) sheetOffer.set(dataUrl);
+  return read;
+}
+
+/** Ask again for a known distance on the sheet already there. */
+export function askScale() {
+  const image = get(activeFloor)?.backgroundImage;
+  if (!image) return;
+  sheetOffer.set(null); calibrationPoints.set([]); calibrationMode.set(true); askingScale.set(image.dataUrl);
 }
 
 // The question goes away with the fit it belongs to: answered, cancelled, or left by changing floor or plan.

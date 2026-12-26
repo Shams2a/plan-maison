@@ -123,7 +123,7 @@
       {#each lines as line, i (i)}
         {#if line.from === 'user'}<p class="ml-6 whitespace-pre-wrap rounded-lg bg-blue-50 px-3 py-2 text-slate-800">{line.text}</p>
         {:else if line.from === 'claude'}<p class="whitespace-pre-wrap">{line.text}</p>
-        {:else if line.from === 'step'}<p class="text-xs text-gray-400">{$w(line.name === 'edit_project' || line.name === 'set_work' ? 'stepEdit' : 'stepRead')}</p>
+        {:else if line.from === 'step'}<p class="text-xs text-gray-400">{$w(['edit_project', 'set_work', 'set_plan_scale', 'trace_plan'].includes(line.name) ? 'stepEdit' : 'stepRead')}</p>
         {:else if line.from === 'error'}<p role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">{failure(line.reason)}{#if line.reason === 'failed' && line.detail}<br />{line.detail}{/if}
           {#if line.reason === 'badKey' || line.reason === 'noKey'}<button type="button" class="mt-1 block font-semibold underline" onclick={forgetKey}>{$w('keyChange')}</button>{/if}</p>{/if}
       {/each}

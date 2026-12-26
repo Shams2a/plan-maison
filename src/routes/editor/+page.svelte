@@ -36,6 +36,7 @@
   import ElevationView from '$lib/components/editor/ElevationView.svelte';
   import PrintLayout from '$lib/components/editor/PrintLayout.svelte';
   import PdfImport from '$lib/works/PdfImport.svelte';
+  import SheetOffer from '$lib/works/trace/SheetOffer.svelte';
   import StartPanel from '$lib/works/StartPanel.svelte';
   import { showOpenedPlan } from '$lib/works/freshView';
   import PhaseBar from '$lib/works/PhaseBar.svelte';
@@ -316,7 +317,7 @@
       <div class="flex-1 min-w-0 relative">
         {#if mode === '2d'}
           <FloorPlanCanvas />
-          {#if !$viewOnly}<PdfImport />{/if}
+          {#if !$viewOnly}<PdfImport /><SheetOffer />{/if}
           {#if !$viewOnly && !$elevationWallId && !isEmbedded()}<StartPanel />{/if}
           {#if !$viewOnly}<AlignmentToolbar />{/if}
           {#if $openSectionId && !$elevationWallId}<SectionView />{/if}

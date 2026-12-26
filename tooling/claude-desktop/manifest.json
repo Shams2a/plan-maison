@@ -1,0 +1,16 @@
+{
+  "manifest_version": "0.3",
+  "name": "plan-maison",
+  "display_name": "Plan maison",
+  "version": "1.0.0",
+  "description": "Modifier avec Claude le plan ouvert dans Plan maison, et transformer un PDF ou une photo de plan en maison 3D.",
+  "author": { "name": "Plan maison" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.cjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.cjs"] }
+  },
+  "tools_generated": true,
+  "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=18.0.0" } },
+  "license": "MIT"
+}

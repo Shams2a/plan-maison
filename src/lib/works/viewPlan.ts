@@ -37,7 +37,7 @@ export function planBounds(floor: Pick<Floor, 'walls' | 'backgroundImage' | 'pip
 }
 
 /** A picture of one floor for an agent: the imported sheet with the drawn walls and openings over it. */
-export async function drawPlanPicture(project: Project, floorId?: string, region?: PlanRegion): Promise<PlanPicture> {
+export async function drawPlanPicture(project: Project, floorId?: string, region?: PlanRegion, show: { grid?: boolean; drawing?: boolean } = {}): Promise<PlanPicture> {
   const floor = project.floors.find(f => f.id === (floorId ?? project.activeFloorId));
   if (!floor) throw new Error(`No floor "${floorId}".`);
   if (region && !(region.width > 0 && region.height > 0 && Number.isFinite(region.x) && Number.isFinite(region.y))) throw new Error('"region" needs x, y and a positive width and height, in centimetres.');
@@ -57,31 +57,52 @@ export async function drawPlanPicture(project: Project, floorId?: string, region
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
-  const along = (wall: Wall, t: number) => ({ x: wall.start.x + (wall.end.x - wall.start.x) * t, y: wall.start.y + (wall.end.y - wall.start.y) * t });
-  ctx.globalAlpha = image ? 0.55 : 1;
-  for (const wall of floor.walls) {
-    ctx.strokeStyle = COLORS[wall.work ?? 'existing']; ctx.lineWidth = Math.max(wall.thickness, 3 / zoom);
-    ctx.beginPath(); ctx.moveTo(wall.start.x, wall.start.y);
-    if (wall.curvePoint) ctx.quadraticCurveTo(wall.curvePoint.x, wall.curvePoint.y, wall.end.x, wall.end.y); else ctx.lineTo(wall.end.x, wall.end.y);
-    ctx.stroke();
+  if (show.drawing !== false) {
+    const along = (wall: Wall, t: number) => ({ x: wall.start.x + (wall.end.x - wall.start.x) * t, y: wall.start.y + (wall.end.y - wall.start.y) * t });
+    ctx.globalAlpha = image ? 0.55 : 1;
+    for (const wall of floor.walls) {
+      ctx.strokeStyle = COLORS[wall.work ?? 'existing']; ctx.lineWidth = Math.max(wall.thickness, 3 / zoom);
+      ctx.beginPath(); ctx.moveTo(wall.start.x, wall.start.y);
+      if (wall.curvePoint) ctx.quadraticCurveTo(wall.curvePoint.x, wall.curvePoint.y, wall.end.x, wall.end.y); else ctx.lineTo(wall.end.x, wall.end.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (const [openings, color] of [[floor.doors, '#16a34a'], [floor.windows, '#0891b2']] as const) for (const opening of openings) {
+      const wall = floor.walls.find(w => w.id === opening.wallId);
+      if (!wall) continue;
+      const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) || 1, half = opening.width / 2 / length;
+      const from = along(wall, opening.position - half), to = along(wall, opening.position + half);
+      ctx.strokeStyle = openingWork(opening, new Map([[wall.id, wall]])) === 'demolish' ? COLORS.demolish : color; ctx.lineWidth = Math.max(wall.thickness * 0.6, 4 / zoom);
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+    }
+    for (const pipe of floor.pipes ?? []) {
+      ctx.strokeStyle = PIPE_COLORS[pipe.fluid]; ctx.lineWidth = Math.max(pipe.diameter / 10, 3 / zoom);
+      ctx.setLineDash(pipe.work === 'demolish' ? [10 / zoom, 6 / zoom] : []);
+      ctx.beginPath(); pipe.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+      ctx.setLineDash([]);
+      pipe.points.forEach((p, i) => { const q = pipe.points[i - 1]; if (q && Math.hypot(p.x - q.x, p.y - q.y) < 0.01) { ctx.beginPath(); ctx.arc(p.x, p.y, 8 / zoom, 0, Math.PI * 2); ctx.stroke(); } });
+    }
   }
-  ctx.globalAlpha = 1;
-  for (const [openings, color] of [[floor.doors, '#16a34a'], [floor.windows, '#0891b2']] as const) for (const opening of openings) {
-    const wall = floor.walls.find(w => w.id === opening.wallId);
-    if (!wall) continue;
-    const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) || 1, half = opening.width / 2 / length;
-    const from = along(wall, opening.position - half), to = along(wall, opening.position + half);
-    ctx.strokeStyle = openingWork(opening, new Map([[wall.id, wall]])) === 'demolish' ? COLORS.demolish : color; ctx.lineWidth = Math.max(wall.thickness * 0.6, 4 / zoom);
-    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
-  }
-  for (const pipe of floor.pipes ?? []) {
-    ctx.strokeStyle = PIPE_COLORS[pipe.fluid]; ctx.lineWidth = Math.max(pipe.diameter / 10, 3 / zoom);
-    ctx.setLineDash(pipe.work === 'demolish' ? [10 / zoom, 6 / zoom] : []);
-    ctx.beginPath(); pipe.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
-    ctx.setLineDash([]);
-    pipe.points.forEach((p, i) => { const q = pipe.points[i - 1]; if (q && Math.hypot(p.x - q.x, p.y - q.y) < 0.01) { ctx.beginPath(); ctx.arc(p.x, p.y, 8 / zoom, 0, Math.PI * 2); ctx.stroke(); } });
-  }
+  if (show.grid) drawGrid(ctx, area, zoom);
   const mediaType = image ? 'image/jpeg' : 'image/png';
   const data = canvas.toDataURL(mediaType, 0.85).split(',')[1];
   return { mediaType, data, width: canvas.width, height: canvas.height, originX: area.x, originY: area.y, cmPerPixel: 1 / zoom, hasBackground: !!image };
+}
+
+/** Lines every metre, or wider on a large area, with their centimetres along the edges: positions are read off them. */
+function drawGrid(ctx: CanvasRenderingContext2D, area: PlanRegion, zoom: number) {
+  const step = [10, 20, 50, 100, 200, 500, 1000, 2000].find(s => s * zoom >= 70) ?? 5000;
+  ctx.save();
+  ctx.font = `${11 / zoom}px sans-serif`; ctx.textBaseline = 'top';
+  const label = (text: string, x: number, y: number) => { const w = ctx.measureText(text).width; ctx.globalAlpha = 0.85; ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w + 4 / zoom, 13 / zoom); ctx.globalAlpha = 1; ctx.fillStyle = '#a21caf'; ctx.fillText(text, x + 2 / zoom, y + 1 / zoom); };
+  ctx.strokeStyle = '#c026d3'; ctx.lineWidth = 1 / zoom;
+  const lines = (from: number, size: number) => { const out: number[] = []; for (let v = Math.ceil(from / step) * step; v <= from + size; v += step) out.push(v); return out; };
+  const xs = lines(area.x, area.width), ys = lines(area.y, area.height);
+  ctx.globalAlpha = 0.35; ctx.beginPath();
+  for (const x of xs) { ctx.moveTo(x, area.y); ctx.lineTo(x, area.y + area.height); }
+  for (const y of ys) { ctx.moveTo(area.x, y); ctx.lineTo(area.x + area.width, y); }
+  ctx.stroke();
+  for (const x of xs) { label(String(x), x, area.y); label(String(x), x, area.y + area.height - 13 / zoom); }
+  for (const y of ys) { label(String(y), area.x, y); label(String(y), area.x + area.width - 40 / zoom, y); }
+  ctx.restore();
 }

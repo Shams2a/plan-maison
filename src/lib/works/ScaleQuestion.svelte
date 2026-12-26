@@ -3,7 +3,8 @@
   import { activeFloor, calibrationMode, calibrationPoints, chooseTool, updateBackgroundImage } from '$lib/stores/project';
   import { parseLengthInput, projectSettings } from '$lib/stores/settings';
   import { scaleForDistance } from '$lib/utils/backgroundImageFit';
-  import { askingScale, frameRequest } from './planImport';
+  import { askingScale, frameRequest, sheetOffer } from './planImport';
+  import { readingOf } from './trace/trace';
   import { w } from './messages';
 
   // Asked right after a sheet is imported: two clicks on a known dimension, then its real length.
@@ -29,7 +30,7 @@
     updateBackgroundImage({ scale });
     frameRequest.update(n => n + 1);
     // Nothing is drawn yet: the next thing to do is to follow the walls of the sheet.
-    if (first) chooseTool('wall');
+    if (first && image && readingOf(image)) sheetOffer.set(image.dataUrl); else if (first) chooseTool('wall');
   }
   /** The press of the second click still gives the focus to the canvas after the field appears: take it back then. */
   function focus(node: HTMLInputElement) {

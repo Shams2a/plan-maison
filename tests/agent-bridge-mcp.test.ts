@@ -20,7 +20,7 @@ describe('agent bridge MCP', () => {
 
   it('lists its tools', async () => {
     const res: any = await handleBridgeMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
-    expect(res.result.tools.map((t: any) => t.name)).toEqual(['status', 'get_project', 'list_elements', 'edit_project', 'get_works', 'view_plan', 'set_work', 'replace_project', 'list_library', 'delete_projects']);
+    expect(res.result.tools.map((t: any) => t.name)).toEqual(['status', 'get_project', 'list_elements', 'edit_project', 'get_works', 'view_plan', 'import_plan', 'set_plan_scale', 'trace_plan', 'set_work', 'replace_project', 'list_library', 'delete_projects']);
   });
 
   it('reports a clear error when no editor tab is connected', async () => {

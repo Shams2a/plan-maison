@@ -40,7 +40,12 @@ export async function answerAgentRequest(req: Pick<AgentRequest, 'kind' | 'args'
     case 'summary': return summarizeProject(project);
     case 'get': return leanProject(project);
     case 'works': return { items: listWorks(project), quantities: workQuantities(project), pipeAlerts: pipeAlertList(project) };
-    case 'view': return (await import('$lib/works/viewPlan')).drawPlanPicture(project, req.args.floorId, req.args.region);
+    case 'view': return (await import('$lib/works/viewPlan')).drawPlanPicture(project, req.args.floorId, req.args.region, { grid: !!req.args.grid, drawing: req.args.drawing !== false });
+    case 'sheet': case 'scale': case 'trace': {
+      const { importSheet, scaleSheet, tracePlan } = await import('$lib/works/trace/agentTrace');
+      await afterUndoGroup(() => stillOpen(project.id), GESTURE_WAIT_MS);
+      return req.kind === 'sheet' ? importSheet(req.args) : req.kind === 'scale' ? scaleSheet(req.args) : tracePlan(req.args);
+    }
     case 'list': return listElements(project, req.args);
     case 'apply': {
       const description = typeof req.args.description === 'string' ? req.args.description.slice(0, 80) : 'Agent edit';
