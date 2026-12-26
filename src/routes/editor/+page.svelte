@@ -36,6 +36,8 @@
   import ElevationView from '$lib/components/editor/ElevationView.svelte';
   import PrintLayout from '$lib/components/editor/PrintLayout.svelte';
   import PhaseBar from '$lib/works/PhaseBar.svelte';
+  import SectionView from '$lib/works/section/SectionView.svelte';
+  import { openSectionId } from '$lib/works/section/sectionTool';
   import ChatPanel from '$lib/works/ChatPanel.svelte';
   import { chatOpen, openLatestPlan } from '$lib/works/localEditor';
   import { dev } from '$app/env';
@@ -310,6 +312,7 @@
         {#if mode === '2d'}
           <FloorPlanCanvas />
           {#if !$viewOnly}<AlignmentToolbar />{/if}
+          {#if $openSectionId && !$elevationWallId}<SectionView />{/if}
           {#if $elevationWallId}
             <!-- Integrated elevation view replaces the plan canvas area (sidebars stay) -->
             <ElevationView />
@@ -322,7 +325,7 @@
           {/if}
         {/if}
         {#if !$elevationWallId || mode === '3d'}<PhaseBar chat={local} plan={mode === '2d'} />{/if}
-        <PropertiesTab />
+        {#if !$openSectionId || mode === '3d'}<PropertiesTab />{/if}
         <LookHint />
       </div>
       {#if showLayers && mode === '2d'}

@@ -212,6 +212,16 @@ export function readProject(value: unknown): Project {
       defaults(bg, { opacity: 0.4, locked: false }); number(bg.opacity, `${bgPath}.opacity`, 0, 1); booleans(bg, ['locked'], bgPath);
     }
   }
+  if (project!.sections !== undefined) {
+    const seen = new Set<string>();
+    for (const [i, line] of list(project!, 'sections', 'document').entries()) {
+      const path = `sections[${i}]`; record(line, path); text(line.id, `${path}.id`, true);
+      if (seen.has(line.id)) fail(`${path}.id`, 'duplicates another section');
+      seen.add(line.id); text(line.name, `${path}.name`, true); point(line.start, `${path}.start`); point(line.end, `${path}.end`);
+      if (line.start.x === line.end.x && line.start.y === line.end.y) fail(`${path}.end`, 'must differ from the start');
+      booleans(line, ['flipped'], path);
+    }
+  }
   if (project!.savedViews === null) delete project!.savedViews; // null is read as absent
   if (project!.savedViews !== undefined) {
     // Web-only saved 3D views (docs/project-package-v1.md). Plan centimetres; z is the height above the view's floor.

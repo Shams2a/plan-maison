@@ -68,6 +68,19 @@ Limites :
 
 En 3D, les tuyaux fins sont grossis pour rester visibles, et se devinent à travers les murs. C'est un tracé : ni pression, ni débit, ni conformité aux normes. Un plombier confirme les diamètres et les pentes.
 
+## Voir la maison en coupe
+
+**Construire → Plan de coupe**, puis cliquer d'un côté de la maison et de l'autre. La ligne traverse toute la maison et tous les étages, et la coupe s'ouvre.
+
+- En foncé, ce qui est tranché : murs, planchers, escaliers. Derrière, en clair : murs, portes, fenêtres, meubles et tuyaux. Les tuyaux cachés sont en pointillés.
+- **Déplacer la coupe** fait glisser la ligne à travers la maison, **Regarder dans l'autre sens** retourne la vue.
+- **Avant, Travaux, Après** changent aussi la coupe, avec les mêmes couleurs.
+- Une ligne tracée à côté de la maison donne la façade.
+- **PDF** donne une page A4 ou A3 à une échelle usuelle (1/50, 1/100…), avec les cotes. **Image** donne un PNG.
+- Sur le plan, cliquer une lettre rouvre sa coupe, la glisser fait pivoter la ligne. Les coupes sont enregistrées avec le plan.
+
+La coupe suit les hauteurs du plan : hauteur des murs dans leurs propriétés, hauteur des étages et épaisseur des planchers dans les réglages d'étage. Sans épaisseur renseignée, l'espace entre deux étages est rempli. Un toit n'apparaît que si le fichier importé en contient un. Fondations et charpente ne sont pas dessinées.
+
 ## Utiliser un autre agent (MCP)
 
 `npm run maison` doit tourner. Avec l'éditeur ouvert, les changements apparaissent en direct et s'annulent avec Ctrl+Z.

@@ -193,6 +193,7 @@ export async function status() {
     mirrorDir: mirrorDir(), mirrored: await mirroredProjects() };
 }
 
+let mirroring: Promise<void> = Promise.resolve();
 /** Write a saved project to the mirror directory (atomically), when configured. */
 export async function mirrorSave(tabId: string, project: { id?: unknown }, json: string, dir = process.env.OPENPLAN3D_MIRROR_DIR) {
   const tab = hub.tabs.get(tabId);
@@ -201,7 +202,9 @@ export async function mirrorSave(tabId: string, project: { id?: unknown }, json:
   await mkdir(dir, { recursive: true });
   const file = path.join(dir, `${project.id}.json`), tmp = `${file}.tmp`;
   hub.written.set(project.id, json);
-  await writeFile(tmp, json);
-  await rename(tmp, file);
+  // One at a time: two saves close together would write the same temporary file.
+  const write = mirroring.then(async () => { await writeFile(tmp, json); await rename(tmp, file); });
+  mirroring = write.catch(() => {});
+  await write;
   return file;
 }

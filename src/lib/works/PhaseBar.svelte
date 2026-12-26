@@ -6,6 +6,7 @@
   import { chatOpen } from './localEditor';
   import PipeBar from './pipes/PipeBar.svelte';
   import { PIPE_COLORS, PIPE_FLUIDS } from './pipes/pipes';
+  import { sectionStart } from './section/sectionTool';
   import { pipesShown } from './pipes/pipeTool';
   import QuantitiesPanel from './QuantitiesPanel.svelte';
 
@@ -24,7 +25,7 @@
   }
 </script>
 
-<div data-phase-bar class="pointer-events-none absolute inset-x-0 top-9 z-20 flex flex-col items-center gap-1.5 px-2">
+<div data-phase-bar class="pointer-events-none absolute inset-x-0 top-9 z-[26] flex flex-col items-center gap-1.5 px-2">
   <div class="pointer-events-auto flex items-center gap-1 rounded-full border border-gray-200 bg-white p-1 text-xs shadow-md">
     <div role="group" aria-label={$w('view')} class="flex">
       {#each phases as phase (phase)}
@@ -41,6 +42,7 @@
     {#if chat}<button type="button" aria-expanded={$chatOpen} onclick={() => chatOpen.update(on => !on)}
       class="rounded-full bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">{$w('chatOpen')}</button>{/if}
   </div>
+  {#if plan && $selectedTool === 'section'}<p class="m-0 rounded-full bg-white px-3 py-1.5 text-xs text-gray-700 shadow-md">{$w($sectionStart ? 'sectionEnd' : 'sectionStart')}</p>{/if}
   {#if plan && $selectedTool === 'pipe'}<PipeBar />{/if}
   {#if ($workPhase === 'works' && marked) || (pipes && $pipesShown)}
     <div class="flex gap-3 rounded-full bg-white/90 px-3 py-1 text-[11px] text-gray-700 shadow-sm">

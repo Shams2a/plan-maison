@@ -374,7 +374,21 @@ export interface SavedView {
   seeThroughWalls?: boolean;
 }
 
+/** Web editor only: a line on the plan along which the house is shown cut open (src/lib/works/section/). */
+export interface SectionLine {
+  id: string;
+  /** A letter: "Section A". */
+  name: string;
+  /** Two points of the line, plan centimetres. The cut goes on past them, right across the house and every floor. */
+  start: Point;
+  end: Point;
+  /** Looks the other way. Absent = to the left of the line, going from start to end. */
+  flipped?: boolean;
+}
+
 export interface Project {
+  /** Web editor only; see SectionLine. Absent = none. */
+  sections?: SectionLine[];
   /** Web editor only; see SavedView. Absent = none. Not part of the interchange format or the native plan.json. */
   savedViews?: SavedView[];
   /** Web editor only; see NorthSetting. Not part of the interchange format or the native plan.json. */

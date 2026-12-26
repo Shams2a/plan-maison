@@ -1,0 +1,390 @@
+import { getWallEndHeight, getWallStartHeight, type Floor, type Pipe, type Point, type Project, type SectionLine, type Stair, type Wall } from '$lib/models/types';
+import { floorElevations } from '$lib/utils/floors';
+import { getFurnitureSize } from '$lib/utils/furnitureCatalog';
+import { furnitureElevation } from '$lib/utils/furnitureElevation';
+import { floorRoof } from '$lib/utils/roofGeometry';
+import { ceilingHeightAt, roomCeilingPlane } from '$lib/utils/roomCeilingPlane';
+import { resolveRoomGeometry } from '$lib/utils/roomDetection';
+import { roomHoles } from '$lib/utils/roomNesting';
+import { stairRises, stairSpan } from '$lib/utils/stairLevels';
+import { stairCuts, stairOutline } from '$lib/utils/stairOpenings';
+import { stairFlights, stairIsFlipped } from '$lib/utils/stairPlanGeometry';
+import { winderLayout } from '$lib/utils/stairWinder';
+import { pathOpening, roomCeilingHeight, wallPathProfile, wallProfileSpans, type WallOpening } from '$lib/utils/wallProfiles';
+import { openingWork, standingWalls, type WorkStatus } from '../status';
+
+/**
+ * A vertical section of the house: what a plane through a line of the plan cuts, and what stands behind it.
+ * Everything here is pure. The drawing's own axes are `u`, centimetres to the viewer's right along the line,
+ * and `z`, centimetres above the ground; `v` is the depth behind the plane.
+ */
+export interface UZ { u: number; z: number }
+interface UV { u: number; v: number }
+type Solid = 'wall' | 'slab' | 'column' | 'stair' | 'furniture' | 'roof';
+export interface CutPiece { kind: Solid; points: UZ[]; work?: WorkStatus }
+export interface CutOpening { kind: 'door' | 'window'; from: number; to: number; bottom: number; top: number; /** The plane runs along the wall, so the opening is seen from the front. */ along: boolean; work?: WorkStatus }
+export interface SeenFace { kind: Solid | 'door' | 'window'; points: UZ[]; /** Facets of a curve join without a line. */ facet?: boolean; work?: WorkStatus }
+export interface SectionRoom { name: string; from: number; to: number; floor: number; ceiling?: number; level: number }
+export interface SectionPipe { fluid: Pipe['fluid']; diameter: number; work?: WorkStatus; /** One point: the pipe crosses the plane. */ points: UZ[]; hidden: boolean }
+export interface SectionDrawing {
+  cut: CutPiece[]; openings: CutOpening[];
+  /** Behind the plane, farthest first. */
+  seen: SeenFace[]; pipes: SectionPipe[]; rooms: SectionRoom[]; ceilings: UZ[][];
+  /** Heights worth a mark, lowest first. */
+  levels: number[];
+  bounds: { left: number; right: number; bottom: number; top: number };
+  /** What the plane cuts, for the ground line and the overall width. Null when it passes beside the house. */
+  extent: { left: number; right: number } | null;
+  /** The thickness of a floor is not in the file, so the space down to the walls below was used. */
+  guessedFloors: boolean;
+}
+
+/** Thickness of a floor when neither the file nor the walls below say it: the 3D view's own. */
+const DEFAULT_SLAB = 5;
+/** More than this between two storeys is a void, not the thickness of a floor. */
+const MAX_GUESSED_SLAB = 60;
+const LINE_MARGIN = 60;
+
+interface Corner extends UV { top: number; bottom: number }
+interface P3 extends UV { z: number }
+interface Face extends SeenFace { plane: { u: number; z: number; c: number }; over: SeenFace[]; box: [number, number, number, number] }
+
+/** The line's axes: `right` for the viewer, who looks along `into`. */
+export function sectionFrame(line: Pick<SectionLine, 'start' | 'end' | 'flipped'>) {
+  const length = Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y) || 1, sign = line.flipped ? -1 : 1;
+  const right = { x: (line.end.x - line.start.x) / length * sign, y: (line.end.y - line.start.y) / length * sign };
+  // The plan's y points down the screen: looking up the screen, the right hand is +x.
+  const into = { x: right.y, y: -right.x };
+  return { right, into, at: (p: Point): UV => ({ u: (p.x - line.start.x) * right.x + (p.y - line.start.y) * right.y, v: (p.x - line.start.x) * into.x + (p.y - line.start.y) * into.y }) };
+}
+
+/** The rectangle around the walls of every floor, grown a little. Null without walls. */
+function houseBox(floors: readonly Floor[]) {
+  const points = floors.flatMap(floor => floor.walls.flatMap(wall => [wall.start, wall.end, ...wall.curvePoint ? [wall.curvePoint] : []]));
+  if (!points.length) return null;
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  return { minX: Math.min(...xs) - LINE_MARGIN, maxX: Math.max(...xs) + LINE_MARGIN, minY: Math.min(...ys) - LINE_MARGIN, maxY: Math.max(...ys) + LINE_MARGIN };
+}
+
+/** The line as the plan shows it: right across the house, whatever short stroke it was drawn with. */
+export function shownLine(line: Pick<SectionLine, 'start' | 'end'>, floors: readonly Floor[]): [Point, Point] {
+  const box = houseBox(floors), { start, end } = line, dx = end.x - start.x, dy = end.y - start.y;
+  if (!box || (!dx && !dy)) return [start, end];
+  let from = -Infinity, to = Infinity;
+  for (const [origin, step, low, high] of [[start.x, dx, box.minX, box.maxX], [start.y, dy, box.minY, box.maxY]]) {
+    if (Math.abs(step) < 1e-9) continue;
+    const a = (low - origin) / step, b = (high - origin) / step;
+    from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b));
+  }
+  // Beside the house, the stroke itself is all there is to show.
+  if (!(to > from)) return [start, end];
+  return [from, to].map(t => ({ x: start.x + dx * t, y: start.y + dy * t })) as [Point, Point];
+}
+
+/** How far the line can slide each way before it leaves the house, along the viewer's gaze. */
+export function slideRange(line: SectionLine, floors: readonly Floor[]): { min: number; max: number } {
+  const box = houseBox(floors), { into } = sectionFrame(line);
+  if (!box) return { min: 0, max: 0 };
+  const depths = [[box.minX, box.minY], [box.maxX, box.minY], [box.maxX, box.maxY], [box.minX, box.maxY]].map(([x, y]) => (x - line.start.x) * into.x + (y - line.start.y) * into.y);
+  return { min: Math.min(0, ...depths), max: Math.max(0, ...depths) };
+}
+
+/** The next free letter: A, B … Z, then A2. */
+export function nextSectionName(lines: readonly Pick<SectionLine, 'name'>[]): string {
+  const taken = new Set(lines.map(line => line.name));
+  for (let round = 1; ; round++) for (let i = 0; i < 26; i++) {
+    const name = String.fromCharCode(65 + i) + (round > 1 ? round : '');
+    if (!taken.has(name)) return name;
+  }
+}
+
+/** Where a ring crosses the plane, in pairs: inside from the first to the second, and so on. */
+function crossings(ring: readonly UV[]): [number, number][] {
+  const at: number[] = [];
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    if ((p.v >= 0) !== (q.v >= 0)) at.push(p.u + (q.u - p.u) * p.v / (p.v - q.v));
+  });
+  at.sort((a, b) => a - b);
+  const pairs: [number, number][] = [];
+  for (let i = 0; i + 1 < at.length; i += 2) if (at[i + 1] - at[i] > 0.05) pairs.push([at[i], at[i + 1]]);
+  return pairs;
+}
+function without(spans: [number, number][], holes: readonly [number, number][]): [number, number][] {
+  for (const [a, b] of holes) spans = spans.flatMap(([from, to]): [number, number][] => b <= from || a >= to ? [[from, to]] : [[from, a], [b, to]].filter(([x, y]) => y - x > 0.05) as [number, number][]);
+  return spans;
+}
+
+/** The slice through an upright convex solid. */
+function slice(ring: readonly Corner[]): UZ[] | null {
+  const ends = ring.flatMap((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    if ((p.v >= 0) === (q.v >= 0)) return [];
+    const t = p.v / (p.v - q.v), mix = (a: number, b: number) => a + (b - a) * t;
+    return [{ u: mix(p.u, q.u), top: mix(p.top, q.top), bottom: mix(p.bottom, q.bottom) }];
+  }).sort((a, b) => a.u - b.u);
+  if (ends.length < 2) return null;
+  const a = ends[0], b = ends[ends.length - 1];
+  return b.u - a.u < 0.05 || Math.max(a.top - a.bottom, b.top - b.bottom) < 0.05 ? null
+    : [{ u: a.u, z: a.bottom }, { u: b.u, z: b.bottom }, { u: b.u, z: b.top }, { u: a.u, z: a.top }];
+}
+
+/** The part of a polygon behind the plane. */
+function behind(points: readonly P3[]): P3[] {
+  return points.flatMap((p, i) => {
+    const q = points[(i + 1) % points.length], keep = p.v >= 0 ? [p] : [];
+    if ((p.v >= 0) === (q.v >= 0)) return keep;
+    const t = p.v / (p.v - q.v);
+    return [...keep, { u: p.u + (q.u - p.u) * t, v: 0, z: p.z + (q.z - p.z) * t }];
+  });
+}
+const flat = (points: readonly P3[]): UZ[] => points.map(({ u, z }) => ({ u, z }));
+const clockwise = (ring: readonly UV[]) => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p.u * q.v - q.u * p.v; }, 0) < 0;
+
+/** A face seen from the front, or null when it is edge-on, in front of the plane or too small to see. */
+function face(solid: P3[], look: Pick<SeenFace, 'kind' | 'work' | 'facet'>): Face | null {
+  const points = behind(solid);
+  if (points.length < 3) return null;
+  let nu = 0, nv = 0, nz = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    nu += (p.v - q.v) * (p.z + q.z); nv += (p.z - q.z) * (p.u + q.u); nz += (p.u - q.u) * (p.v + q.v);
+  });
+  if (Math.abs(nv) < 0.2) return null;
+  const p = points[0], us = points.map(q => q.u), zs = points.map(q => q.z);
+  return { ...look, points: flat(points), over: [], plane: { u: -nu / nv, z: -nz / nv, c: p.v + (nu * p.u + nz * p.z) / nv }, box: [Math.min(...us), Math.max(...us), Math.min(...zs), Math.max(...zs)] };
+}
+const depth = (f: Face, u: number, z: number) => f.plane.c + f.plane.u * u + f.plane.z * z;
+
+/** The faces of an upright solid that look at the viewer; `edge` is the side of the ring each one stands on. */
+function sides(ring: Corner[], look: Pick<SeenFace, 'kind' | 'work' | 'facet'>): (Face & { edge: number })[] {
+  const turned = clockwise(ring);
+  return ring.flatMap((from, edge) => {
+    const to = ring[(edge + 1) % ring.length], [p, q] = turned ? [to, from] : [from, to];
+    if (q.u - p.u < 0.1) return []; // seen from the back, or edge-on
+    const seen = face([{ ...p, z: p.bottom }, { ...q, z: q.bottom }, { ...q, z: q.top }, { ...p, z: p.top }], look);
+    return seen ? { ...seen, edge } : [];
+  });
+}
+
+/** Farthest first. Upright faces that do not cross always have such an order; if two do cross, either may win. */
+function farFirst(faces: Face[]): Face[] {
+  const state = new Uint8Array(faces.length), order: Face[] = [];
+  const visit = (i: number) => {
+    state[i] = 1;
+    const a = faces[i];
+    for (let j = 0; j < faces.length; j++) {
+      if (state[j]) continue;
+      const b = faces[j], left = Math.max(a.box[0], b.box[0]), right = Math.min(a.box[1], b.box[1]), low = Math.max(a.box[2], b.box[2]), high = Math.min(a.box[3], b.box[3]);
+      if (right - left < 0.2 || high - low < 0.2) continue;
+      const u = (left + right) / 2, z = (low + high) / 2;
+      if (depth(b, u, z) > depth(a, u, z) + 0.01) visit(j);
+    }
+    order.push(a);
+  };
+  faces.forEach((_, i) => { if (!state[i]) visit(i); });
+  return order;
+}
+
+/** The steps, winders and landings of a stair as upright blocks, in plan coordinates. */
+function stairBlocks(stair: Stair, base: number, rise: number): { ring: Point[]; top: number; bottom: number }[] {
+  const angle = stair.rotation * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle), step = rise / Math.max(1, stair.riserCount);
+  const place = (p: Point): Point => ({ x: stair.position.x + p.x * c - p.y * s, y: stair.position.y + p.x * s + p.y * c });
+  const block = (ring: Point[], risers: number) => {
+    const top = base + risers * step;
+    return { ring: ring.map(place), top, bottom: Math.max(base, top - step - 10) };
+  };
+  if (stair.stairType === 'spiral') return [{ ring: stairOutline(stair), top: base + rise, bottom: base }];
+  const { runs, landings } = stairFlights(stair), blocks = [];
+  for (const run of runs) for (let i = 0; i < run.risers; i++) {
+    const side = { x: -run.dir.y * run.width / 2, y: run.dir.x * run.width / 2 }, going = run.length / run.risers;
+    const at = (along: number, across: number) => ({ x: run.start.x + run.dir.x * along + side.x * across, y: run.start.y + run.dir.y * along + side.y * across });
+    blocks.push(block([at(i * going, -1), at((i + 1) * going, -1), at((i + 1) * going, 1), at(i * going, 1)], run.firstRiser + i + 1));
+  }
+  for (const r of landings) blocks.push(block([{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }], r.atRiser));
+  const mirror = stairIsFlipped(stair) ? -1 : 1;
+  if (stair.stairType === 'winder') for (const tread of winderLayout(stair).winders) blocks.push(block(tread.polygon.map(p => ({ x: mirror * p.x, y: p.y })), tread.atRiser + 1));
+  return blocks;
+}
+
+function hull(points: UZ[]): UZ[] {
+  const sorted = [...points].sort((a, b) => a.u - b.u || a.z - b.z);
+  const half = (list: UZ[]) => {
+    const out: UZ[] = [];
+    for (const p of list) {
+      while (out.length > 1 && (out[out.length - 1].u - out[out.length - 2].u) * (p.z - out[out.length - 2].z) - (out[out.length - 1].z - out[out.length - 2].z) * (p.u - out[out.length - 2].u) <= 1e-9) out.pop();
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
+/** `floors` are the floors of one building, as the chosen state of the works shows them. */
+export function drawSection(floors: Floor[], line: SectionLine, show: { furniture?: boolean } = {}): SectionDrawing {
+  const { at, right: along } = sectionFrame(line);
+  const cut: CutPiece[] = [], openings: CutOpening[] = [], faces: Face[] = [], rooms: SectionRoom[] = [], ceilings: UZ[][] = [], levels = new Set<number>();
+  const runs: { pipe: Pipe; points: P3[] }[] = [];
+  let guessedFloors = false, below: { top: number } | null = null;
+
+  const add = (kind: Solid, ring: Corner[], work?: WorkStatus) => {
+    const points = slice(ring);
+    if (points) cut.push({ kind, points, ...work && { work } });
+    faces.push(...sides(ring, { kind, ...work && { work } }));
+  };
+  const upright = (ring: Point[], bottom: number, top: number): Corner[] => ring.map(p => ({ ...at(p), top, bottom }));
+
+  for (const { floor, elevation } of floorElevations(floors)) {
+    levels.add(elevation);
+    const gap = below ? elevation - below.top : NaN;
+    let slab = floor.slabThickness ?? DEFAULT_SLAB;
+    if (!floor.slabThickness && gap > 0 && gap <= MAX_GUESSED_SLAB) { slab = gap; guessedFloors = true; }
+    const walls = new Map(floor.walls.map(wall => [wall.id, wall])), standing = standingWalls(floor.walls);
+
+    const spansOfWalls: [number, number][] = [];
+    for (const wall of floor.walls) addWall(wall, floor, elevation, slab, walls, spansOfWalls);
+
+    const geometry = resolveRoomGeometry(floor), holes = roomHoles(geometry.map(item => item.polygon)), stairs = stairCuts(floors, floor.id).floor.map(ring => crossings(ring.map(at))).flat();
+    geometry.forEach(({ room, polygon }, i) => {
+      const spans = without(crossings(polygon.map(at)), holes[i].flatMap(hole => crossings(hole.map(at))));
+      if (!room.floorOpening) for (const [from, to] of without(spans, stairs)) {
+        cut.push({ kind: 'slab', points: [{ u: from, z: elevation - slab }, { u: to, z: elevation - slab }, { u: to, z: elevation }, { u: from, z: elevation }] });
+      }
+      const level = roomCeilingHeight(room.walls, standing), plane = level === undefined ? roomCeilingPlane(room.walls, standing) : undefined;
+      for (const [from, to] of without(spans, spansOfWalls)) {
+        if (to - from < 20) continue;
+        const height = (u: number) => {
+          if (level !== undefined || !plane) return level;
+          return ceilingHeightAt(plane, line.start.x + along.x * u, line.start.y + along.y * u);
+        };
+        const a = height(from), b = height(to), middle = height((from + to) / 2);
+        if (a !== undefined && b !== undefined) ceilings.push([{ u: from, z: elevation + a }, { u: to, z: elevation + b }]);
+        rooms.push({ name: room.name, from, to, floor: elevation, ...middle !== undefined && { ceiling: elevation + middle }, level: elevation });
+      }
+    });
+
+    for (const column of floor.columns ?? []) {
+      const r = (column.diameter || 30) / 2, turn = column.rotation * Math.PI / 180, count = column.shape === 'round' ? 16 : 4, reach = count === 4 ? r * Math.SQRT2 : r;
+      const ring = Array.from({ length: count }, (_, i) => { const a = turn + (i + 0.5) * 2 * Math.PI / count; return { x: column.position.x + reach * Math.cos(a), y: column.position.y + reach * Math.sin(a) }; });
+      const corners = upright(ring, elevation, elevation + (column.height || 280)), points = slice(corners);
+      if (points) cut.push({ kind: 'column', points });
+      faces.push(...sides(corners, { kind: 'column', facet: count > 4 }));
+    }
+    const rises = stairRises(floors, floor.id);
+    for (const stair of floor.stairs ?? []) {
+      const { base, rise } = stairSpan(stair, rises);
+      for (const block of stairBlocks(stair, elevation + base, rise)) add('stair', upright(block.ring, block.bottom, block.top));
+    }
+    if (show.furniture) for (const item of floor.furniture) {
+      const { width, depth: deep, height } = getFurnitureSize(item), a = item.rotation * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), low = elevation + furnitureElevation(item);
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x: item.position.x + (x * width * c - y * deep * s) / 2, y: item.position.y + (x * width * s + y * deep * c) / 2 }));
+      add('furniture', upright(ring, low, low + height));
+    }
+    const roof = floorRoof(floor);
+    if (roof) {
+      const base = elevation + roof.eaves, points = roof.solid.points.map(p => ({ ...at(p), z: base + p.z }));
+      const slices = roof.solid.faces.flatMap(ring => ring.flatMap((index, i) => {
+        const p = points[index], q = points[ring[(i + 1) % ring.length]];
+        if ((p.v >= 0) === (q.v >= 0)) return [];
+        const t = p.v / (p.v - q.v);
+        return [{ u: p.u + (q.u - p.u) * t, z: p.z + (q.z - p.z) * t }];
+      }));
+      const outline = hull(slices);
+      if (outline.length > 2) cut.push({ kind: 'roof', points: outline });
+      const seen = roof.solid.faces.flatMap(ring => face(ring.map(index => points[index]), { kind: 'roof' }) ?? []);
+      faces.push(...seen);
+      // The highest point in view: the ridge may stand in front of the plane.
+      const heights = [...outline, ...seen.flatMap(part => part.points)].map(p => p.z);
+      if (heights.length) levels.add(Math.max(...heights));
+    }
+    for (const pipe of floor.pipes ?? []) runs.push({ pipe, points: pipe.points.map(p => ({ ...at(p), z: elevation + p.z })) });
+
+    const tops = standing.map(wall => Math.max(getWallStartHeight(wall), getWallEndHeight(wall)));
+    below = tops.length ? { top: elevation + Math.max(...tops) } : null;
+  }
+  if (below) levels.add(below.top);
+
+  function addWall(wall: Wall, floor: Floor, elevation: number, slab: number, walls: ReadonlyMap<string, Wall>, crossed: [number, number][]) {
+    const half = wall.thickness / 2, doors = floor.doors.filter(door => door.wallId === wall.id), windows = floor.windows.filter(window => window.wallId === wall.id);
+    const path = wallPathProfile(wall), work = wall.work, curved = path.spans.length > 1;
+    const holes = [...doors.map(item => ({ item, kind: 'door' as const, hole: pathOpening(path, path.distanceAt(item.position), item.width, 0, item.height ?? 210) })),
+      ...windows.map(item => ({ item, kind: 'window' as const, hole: pathOpening(path, path.distanceAt(item.position), item.width, item.sillHeight ?? 90, item.height) }))]
+      .filter((entry): entry is typeof entry & { hole: WallOpening } => entry.hole !== null);
+    const spans = wallProfileSpans(wall, doors, windows);
+    spans.forEach((span, index) => {
+      const dx = (span.end.x - span.start.x) / span.length, dy = (span.end.y - span.start.y) / span.length;
+      const place = (along: number, across: number) => at({ x: span.start.x + dx * along - dy * across, y: span.start.y + dy * along + dx * across });
+      const block = (from: number, to: number, bottom: number, topFrom: number, topTo: number): Corner[] => [
+        { ...place(from, -half), top: topFrom, bottom }, { ...place(to, -half), top: topTo, bottom }, { ...place(to, half), top: topTo, bottom }, { ...place(from, half), top: topFrom, bottom }];
+      // The wall also closes the edge of the floor it stands on.
+      const whole = block(0, span.length, elevation - slab, elevation + span.startHeight, elevation + span.endHeight);
+      crossed.push(...crossings(whole));
+      for (const part of span.segments) {
+        const points = slice(block(part.offsetX - part.width / 2, part.offsetX + part.width / 2, elevation + (part.bottomY || -slab), elevation + part.topYLeft, elevation + part.topYRight));
+        if (points) cut.push({ kind: 'wall', points, ...work && { work } });
+      }
+      const middle = place(0, 0), far = place(span.length, 0);
+      for (const { item, kind, hole } of holes) {
+        const from = Math.max(0, hole.left - span.from), to = Math.min(span.length, hole.right - span.from), state = openingWork(item, walls);
+        if (to - from < 0.05) continue;
+        const bottom = elevation + hole.bottom, top = elevation + hole.top, points = slice(block(from, to, bottom, top, top));
+        if (points) openings.push({ kind, from: points[0].u, to: points[1].u, bottom, top, along: Math.abs(far.u - middle.u) > 0.7 * span.length, ...state && { work: state } });
+        // Under a door, the floor's edge goes on.
+        const edge = !hole.bottom && slice(block(from, to, elevation - slab, elevation, elevation));
+        if (edge) cut.push({ kind: 'slab', points: edge });
+      }
+      for (const seen of sides(whole, { kind: 'wall', facet: curved, ...work && { work } })) {
+        // Between two facets of a curve there is no end to see.
+        if ((seen.edge === 1 && index < spans.length - 1) || (seen.edge === 3 && index > 0)) continue;
+        faces.push(seen);
+        if (seen.edge % 2) continue;
+        // On the long faces, the openings are drawn with their wall, so nothing comes between them.
+        const across = seen.edge ? half : -half;
+        for (const { item, kind, hole } of holes) {
+          const from = Math.max(0, hole.left - span.from), to = Math.min(span.length, hole.right - span.from), state = openingWork(item, walls);
+          if (to - from < 0.05) continue;
+          const a = place(from, across), b = place(to, across);
+          const points = behind([{ ...a, z: elevation + hole.bottom }, { ...b, z: elevation + hole.bottom }, { ...b, z: elevation + hole.top }, { ...a, z: elevation + hole.top }]);
+          if (points.length > 2) seen.over.push({ kind, points: flat(points), ...state && { work: state } });
+        }
+      }
+    });
+  }
+
+  const ordered = farFirst(faces);
+  const covered = (p: P3) => ordered.some(f => p.u > f.box[0] && p.u < f.box[1] && p.z > f.box[2] && p.z < f.box[3] && depth(f, p.u, p.z) < p.v - 0.5);
+  const pipes = runs.flatMap(({ pipe, points }) => pipePieces(points, covered).map(piece => ({ fluid: pipe.fluid, diameter: pipe.diameter, ...pipe.work && { work: pipe.work }, ...piece })));
+  const seen = ordered.flatMap(({ kind, points, facet, work, over }): SeenFace[] => [{ kind, points, ...facet && { facet }, ...work && { work } }, ...over]);
+  const all = [...cut, ...seen, ...pipes].flatMap(item => item.points), solid = cut.filter(piece => piece.kind === 'wall' || piece.kind === 'slab').flatMap(piece => piece.points.map(p => p.u));
+  const range = (values: number[], fallback: [number, number]): [number, number] => values.length ? [Math.min(...values), Math.max(...values)] : fallback;
+  const [left, right] = range(all.map(p => p.u), [0, 100]), [bottom, top] = range([0, ...all.map(p => p.z)], [0, 100]);
+  return {
+    cut, openings, seen, pipes, rooms, ceilings, guessedFloors, bounds: { left, right, bottom, top },
+    levels: [...levels].sort((a, b) => a - b), extent: solid.length ? { left: Math.min(...solid), right: Math.max(...solid) } : null,
+  };
+}
+
+/** A pipe behind the plane, in runs that are in view or hidden, and a point where it crosses the plane. */
+function pipePieces(points: readonly P3[], covered: (p: P3) => boolean): { points: UZ[]; hidden: boolean }[] {
+  const pieces: { points: UZ[]; hidden: boolean }[] = [], crossed: { points: UZ[]; hidden: boolean }[] = [];
+  for (let i = 1; i < points.length; i++) {
+    let p = points[i - 1], q = points[i];
+    if ((p.v >= 0) !== (q.v >= 0)) {
+      const t = p.v / (p.v - q.v), at = { u: p.u + (q.u - p.u) * t, v: 0, z: p.z + (q.z - p.z) * t };
+      crossed.push({ points: [{ u: at.u, z: at.z }], hidden: false });
+      if (p.v < 0) p = at; else q = at;
+    } else if (p.v < 0) continue;
+    const count = Math.max(1, Math.ceil(Math.hypot(q.u - p.u, q.v - p.v, q.z - p.z) / 15));
+    const mid = (t: number): P3 => ({ u: p.u + (q.u - p.u) * t, v: p.v + (q.v - p.v) * t, z: p.z + (q.z - p.z) * t });
+    for (let k = 0; k < count; k++) {
+      const a = mid(k / count), b = mid((k + 1) / count);
+      if (Math.hypot(b.u - a.u, b.z - a.z) < 0.05) continue; // straight away from the viewer
+      const hidden = covered(mid((k + 0.5) / count)), last = pieces[pieces.length - 1], end = last?.points[last.points.length - 1];
+      if (last && last.hidden === hidden && Math.hypot(end!.u - a.u, end!.z - a.z) < 0.05) last.points.push({ u: b.u, z: b.z });
+      else pieces.push({ hidden, points: [{ u: a.u, z: a.z }, { u: b.u, z: b.z }] });
+    }
+  }
+  return [...pieces, ...crossed];
+}
+
+export const sectionsOf = (project: Project | null | undefined): SectionLine[] => project?.sections ?? [];

@@ -2,6 +2,7 @@
 // gives the keyboard cursor its turn, then handles typed wall lengths, nudging, Delete, Escape and
 // the plan shortcuts before the global ones. Moved out of FloorPlanCanvas.svelte unchanged.
 import { pipeKey } from '$lib/works/pipes/pipePointer';
+import { sectionKey } from '$lib/works/section/sectionPlan';
 import type { Editor2D } from './context';
 import { northArrowSelected } from '$lib/stores/northArrow';
 import { speak, dismissClipboardNotice, copyPlanSelection, pastePlanClipboard, pasteClipboardProperties } from '$lib/stores/planClipboard';
@@ -67,7 +68,7 @@ export function onKeyDown(ed: Editor2D, e: KeyboardEvent) {
   if (isControlKey(e)) return;
   // Look: the editing keys do nothing, and the browser gets none of them either (Backspace is "Back" in some).
   if (ed.viewOnly && lookBlocksKey(e)) { if (!e.key.startsWith('Arrow')) e.preventDefault(); return; }
-  if (pipeKey(ed, e)) return;
+  if (pipeKey(ed, e) || sectionKey(ed, e)) return;
   if (keyCursorKey(ed, e)) return;
   ed.shiftDown = e.shiftKey;
   if (e.code === 'Space') { ed.spaceDown = true; e.preventDefault(); return; }

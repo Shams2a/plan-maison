@@ -25,6 +25,7 @@
   import { detectOuterWalls } from '$lib/utils/outerWalls';
   import { getMaterial } from '$lib/utils/materials';
   import { finishPipe } from '$lib/works/pipes/pipePointer';
+  import { planCovered, sectionStart } from '$lib/works/section/sectionTool';
   import { shownFloor, shownProject } from '$lib/works/shownFloor'; import { workPhase } from '$lib/works/phase';
   import { viewOnly, beforeLook } from '$lib/stores/viewOnly';
   import type { NudgeKey } from '$lib/utils/nudge';
@@ -513,7 +514,7 @@
     const unsub5 = placingRotation.subscribe((r) => { currentPlacingRotation = r; markDirty(); });
     const unsub6 = selectedTool.subscribe((t) => {
       if (t !== currentTool) {
-        pointerMove.finishCanvasGesture(ed); finishPipe();
+        pointerMove.finishCanvasGesture(ed); finishPipe(); sectionStart.set(null);
         if (joinMode) doorJoinMode.set(null);
         // Stair/column arming belongs to the select tool; another tool's click must not place one.
         placingStair.set(false);
@@ -568,7 +569,7 @@
     const unsub12 = calibrationMode.subscribe((v) => { isCalibrating = v; markDirty(); });
     const unsub13 = calibrationPoints.subscribe((pts) => { calPoints = pts; markDirty(); });
     const unsub_multi = selectedElementIds.subscribe((ids) => { currentSelectedIds = ids; markDirty(); });
-    const unsub_elevopen = elevationWallId.subscribe((id) => { elevationOpen = !!id; markDirty(); });
+    const unsub_elevopen = planCovered.subscribe((open) => { elevationOpen = open; markDirty(); });
     const unsub_elevpick = elevationPickMode.subscribe((v) => { pickingElevation = v; markDirty(); });
     const unsub_join = doorJoinMode.subscribe((v) => { joinMode = v; joinHint = 'doorJoin.hint'; markDirty(); });
     let backgroundSource: string | undefined;

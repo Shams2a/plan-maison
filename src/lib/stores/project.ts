@@ -8,7 +8,7 @@ import { settleStacks } from '$lib/utils/furnitureStacking';
 import { writable, derived, get, type Writable } from 'svelte/store';
 import { embedUi } from '$lib/embed/session';
 import { armingStore } from '$lib/utils/armingStore';
-import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe } from '$lib/models/types';
+import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe, SectionLine } from '$lib/models/types';
 import { pruneSavedViews } from '$lib/utils/savedViews';
 import { normalizeNorthAngle } from '$lib/utils/northArrow';
 import { planWallResize, finitePoint, validPositiveDimension, validOpeningPosition, type WallEndpoint } from '$lib/utils/wallEditing';
@@ -96,7 +96,7 @@ export const activeFloor = derived(currentProject, ($p) => {
   return $p.floors.find((f) => f.id === $p.activeFloorId) ?? $p.floors[0] ?? null;
 });
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'furniture' | 'text' | 'measure' | 'annotate' | 'pipe';
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'furniture' | 'text' | 'measure' | 'annotate' | 'pipe' | 'section';
 /** Choosing anything to draw, place, measure or pick on the plan switches "move the view" off; see armingStore. */
 function handOff() { panMode.set(false); }
 /** The same for everything that draws, places or changes the plan; in Look it refuses, so no such tool can be armed. */
@@ -1385,6 +1385,18 @@ export function commitSavedViews(views: SavedView[], description: string): boole
   p.updatedAt = new Date();
   currentProject.set({ ...p });
   return true;
+}
+
+/** Replace the project's section lines (src/lib/works/section/). Changes that share a `key` share one Undo step. */
+export function commitSections(change: (lines: SectionLine[]) => SectionLine[], key?: string) {
+  if (refusedInLook()) return;
+  const p = get(currentProject);
+  if (!p) return;
+  snapshot('Changed section lines', key);
+  const lines = change(p.sections ?? []);
+  if (lines.length) p.sections = lines; else delete p.sections;
+  p.updatedAt = new Date();
+  currentProject.set({ ...p });
 }
 
 export function loadProject(project: Project) {
