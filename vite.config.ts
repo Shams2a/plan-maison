@@ -1,5 +1,4 @@
 import adapter from '@sveltejs/adapter-node';
-import files from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
@@ -17,6 +16,8 @@ if (basePath && !/^(\/[A-Za-z0-9._~-]+)+$/.test(basePath)) {
 // The copy for a public page (docs/en-ligne.md): plain files, and a rule in the page that lets the browser talk to
 // nobody but the page itself. A plan, a photo or a click has nowhere to go.
 const online = process.env.VITE_ONLINE_COPY === 'true';
+// Loaded for that copy alone, so an installed editor that is updated by copying files over needs nothing new.
+const files = online ? (await import('@sveltejs/adapter-static')).default : null;
 const locked = {
   mode: 'hash' as const,
   directives: {
@@ -40,6 +41,6 @@ export default defineConfig({
       },
     },
     renderLabAsset(), catalogAssets(), tailwindcss(),
-    sveltekit({ adapter: online ? files({ fallback: '404.html' }) : adapter(), ...(online ? { csp: locked } : {}), alias: { $lib: 'src/lib' }, ...(basePath ? { paths: { base: basePath as `/${string}` } } : {}) }),
+    sveltekit({ adapter: files ? files({ fallback: '404.html' }) : adapter(), ...(online ? { csp: locked } : {}), alias: { $lib: 'src/lib' }, ...(basePath ? { paths: { base: basePath as `/${string}` } } : {}) }),
   ]
 });
