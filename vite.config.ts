@@ -1,4 +1,5 @@
 import adapter from '@sveltejs/adapter-node';
+import files from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
@@ -12,6 +13,18 @@ const basePath = (process.env.OPENPLAN3D_BASE_PATH ?? '').trim();
 if (basePath && !/^(\/[A-Za-z0-9._~-]+)+$/.test(basePath)) {
   throw new Error(`OPENPLAN3D_BASE_PATH must look like /plan (leading slash, no trailing slash); got "${basePath}".`);
 }
+
+// The copy for a public page (docs/en-ligne.md): plain files, and a rule in the page that lets the browser talk to
+// nobody but the page itself. A plan, a photo or a click has nowhere to go.
+const online = process.env.VITE_ONLINE_COPY === 'true';
+const locked = {
+  mode: 'hash' as const,
+  directives: {
+    'default-src': ['self' as const], 'script-src': ['self' as const, 'wasm-unsafe-eval' as const], 'style-src': ['self' as const, 'unsafe-inline' as const],
+    'img-src': ['self' as const, 'data:' as const, 'blob:' as const], 'connect-src': ['self' as const, 'data:' as const, 'blob:' as const],
+    'worker-src': ['self' as const, 'blob:' as const], 'frame-src': ['self' as const, 'blob:' as const], 'object-src': ['none' as const], 'base-uri': ['none' as const], 'form-action': ['none' as const],
+  },
+};
 
 export default defineConfig({
 	build: { target: browserBaseline },
@@ -27,6 +40,6 @@ export default defineConfig({
       },
     },
     renderLabAsset(), catalogAssets(), tailwindcss(),
-    sveltekit({ adapter: adapter(), alias: { $lib: 'src/lib' }, ...(basePath ? { paths: { base: basePath as `/${string}` } } : {}) }),
+    sveltekit({ adapter: online ? files({ fallback: '404.html' }) : adapter(), ...(online ? { csp: locked } : {}), alias: { $lib: 'src/lib' }, ...(basePath ? { paths: { base: basePath as `/${string}` } } : {}) }),
   ]
 });

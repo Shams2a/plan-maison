@@ -44,6 +44,7 @@
   import { openSectionId } from '$lib/works/section/sectionTool';
   import ChatPanel from '$lib/works/ChatPanel.svelte';
   import { chatOpen, openLatestPlan } from '$lib/works/localEditor';
+  import { online } from '$lib/works/online';
   import { dev } from '$app/env';
   import * as env from '$app/env/public';
 
@@ -164,7 +165,7 @@
       const url = new URL(window.location.href);
 
       // iOS capture handoff: ?import=CODE
-      const rawCode = url.searchParams.get('import');
+      const rawCode = online ? null : url.searchParams.get('import');
       if (rawCode) {
         const code = rawCode.toUpperCase();
         if (/^[A-Z2-9]{4,32}$/.test(code)) {
@@ -194,7 +195,7 @@
           await autoSave();
           replaceState(resolve(`/editor?id=${p.id}`), page.state);
         }
-      } else if (local && await openLatestPlan()) {
+      } else if ((local || online) && await openLatestPlan()) {
         replaceState(resolve(`/editor?id=${get(currentProject)!.id}`), page.state);
       } else {
         const p = createDefaultProject();

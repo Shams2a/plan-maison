@@ -16,6 +16,7 @@
   import ProjectPackageDialog from '$lib/components/ProjectPackageDialog.svelte';
   import LibraryRestoreDialog from '$lib/components/LibraryRestoreDialog.svelte';
   import { isLibraryBackup, LibraryBackupFileError } from '$lib/services/libraryRestore';
+  import { online } from '$lib/works/online';
   import AssistantShareDialog from '$lib/components/AssistantShareDialog.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { resolve } from '$app/paths';
@@ -776,13 +777,13 @@
         <p class="px-3 pb-2 text-xs text-gray-500">{$t('exportMenu.planHelp')}</p>
         <div data-advanced>
         <div class="h-px bg-gray-100 my-1"></div>
-        {#if !$embedUi.active}<p class="px-3 pt-1 pb-1 text-xs text-gray-500">{$t('exportMenu.plannersTitle')}</p>{/if}
-        {#each $embedUi.active ? [] : SIBLING_PLANNERS as planner (planner.id)}
+        {#if !$embedUi.active && !online}<p class="px-3 pt-1 pb-1 text-xs text-gray-500">{$t('exportMenu.plannersTitle')}</p>{/if}
+        {#each $embedUi.active || online ? [] : SIBLING_PLANNERS as planner (planner.id)}
           <button class="w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 text-left" onclick={() => onOpenInPlanner(planner.id)}>{$t('exportMenu.openIn', { name: planner.name })}</button>
         {/each}
         <button class="w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 text-left" onclick={onExportInterchange}>{$t('exportMenu.interchange')}</button>
         <p class="px-3 pb-2 text-xs text-gray-500">{$t('exportMenu.interchangeHelp')}</p>
-        {#if !$embedUi.active}<div class="h-px bg-gray-100 my-1"></div>
+        {#if !$embedUi.active && !online}<div class="h-px bg-gray-100 my-1"></div>
         <button class="w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 text-left" onclick={onShareWithAssistant}>{$t('exportMenu.assistant')}</button>{/if}
         </div>
       </div>

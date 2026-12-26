@@ -1,6 +1,6 @@
 # Plan maison
 
-Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des travaux. Tout tourne sur votre ordinateur, sans compte à créer.
+Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des travaux. Vos plans restent sur votre ordinateur, sans compte à créer.
 
 <p align="center">
   <img src="docs/images/plan.jpg" alt="Un plan importé, avec les murs créés par-dessus" width="49%">
@@ -15,40 +15,38 @@ Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des trav
 - **Compléter la maison** : étages, escaliers, toit, plomberie, meubles et plans de coupe.
 - **Demander à Claude** de modifier le plan avec une phrase.
 
+## Essayer en ligne, sans rien installer
+
+**[Ouvrir Plan maison](https://shams2a.github.io/plan-maison/)**
+
+Vos plans restent dans votre navigateur : rien n'est envoyé sur un serveur. Vous pouvez importer un PDF, voir la maison en 3D et préparer des travaux. Seul Claude demande la version installée.
+
 ## Installation
 
-Comptez une dizaine de minutes, une seule fois, sur Mac ou Windows.
+Pour utiliser Claude, ou garder l'éditeur sur votre ordinateur. Comptez une dizaine de minutes, une seule fois. Il n'y a rien à taper.
 
-### 1. Installer Node.js
+1. [Téléchargez le fichier ZIP](https://github.com/Shams2a/plan-maison/archive/refs/heads/main.zip).
+2. Décompressez-le. Sur Mac, double-cliquez dessus. Sur Windows, faites un clic droit, puis **Extraire tout**.
+3. Placez le dossier `plan-maison-main` là où il restera, par exemple dans Documents.
+4. Dans ce dossier, double-cliquez sur **Installer sur Mac** ou **Installer sur Windows**.
 
-Téléchargez la version **LTS** sur [nodejs.org](https://nodejs.org/fr/download) et installez-la comme n'importe quel programme. Il faut la version 24 ou une plus récente.
+Votre ordinateur affiche un avertissement la première fois, car ce fichier n'est pas signé auprès d'Apple ou de Microsoft. Voici comment continuer.
 
-### 2. Télécharger Plan maison
+**Sur Mac** (macOS 13.5 ou plus récent) :
 
-[Téléchargez le fichier ZIP](https://github.com/Shams2a/plan-maison/archive/refs/heads/main.zip) et décompressez-le. Placez le dossier `plan-maison-main` là où il restera, par exemple dans Documents.
+1. Un message dit que le fichier ne peut pas être ouvert. Fermez-le sans le placer dans la corbeille.
+2. Ouvrez **Réglages Système → Confidentialité et sécurité** et descendez jusqu'à **Sécurité**.
+3. À côté du nom du fichier, cliquez sur **Ouvrir quand même**, puis confirmez avec votre mot de passe.
 
-### 3. Ouvrir un terminal dans ce dossier
+**Sur Windows** (10 ou 11) :
 
-- **Mac** : ouvrez l'application **Terminal**, tapez `cd` suivi d'un espace, glissez le dossier dans la fenêtre, puis appuyez sur Entrée.
-- **Windows** : ouvrez le dossier, cliquez dans la barre d'adresse en haut de la fenêtre, tapez `cmd`, puis appuyez sur Entrée.
+1. Si Windows dit qu'il a protégé votre ordinateur, cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+2. S'il demande seulement s'il faut ouvrir le fichier, cliquez sur **Exécuter**.
+3. Si le **Contrôle intelligent des applications** de Windows 11 bloque le fichier, il ne permet pas d'exception : utilisez la version en ligne.
 
-### 4. Lancer
+Une fenêtre de texte montre l'avancement, puis l'éditeur s'ouvre dans votre navigateur. Laissez cette fenêtre ouverte pendant que vous travaillez : la fermer arrête l'éditeur.
 
-Tapez ces deux lignes, l'une après l'autre :
-
-```sh
-npm ci
-npm run maison
-```
-
-Au bout de quelques minutes, l'éditeur s'ouvre dans votre navigateur sur <http://localhost:47300/editor>.
-
-### Les fois suivantes
-
-- **Mac** : double-cliquez sur **Plan maison.command**, créé sur le Bureau.
-- **Windows** : refaites l'étape 3, puis tapez `npm run maison`.
-
-Laissez la fenêtre du terminal ouverte pendant que vous travaillez. La fermer arrête l'éditeur.
+**Les fois suivantes**, double-cliquez sur **Plan maison**, créé sur le Bureau.
 
 ## Premiers pas
 
@@ -62,7 +60,7 @@ Comparez toujours les murs créés au plan d'origine. L'outil ne sait pas quels 
 
 Le [mode d'emploi](docs/plan-maison.md) détaille chaque fonction et ses limites.
 
-## Utiliser Claude (facultatif)
+## Utiliser Claude (facultatif, version installée)
 
 - **Avec Claude Desktop et votre compte Claude** : double-cliquez sur `Plan maison.mcpb`, dans le dossier `tooling/claude-desktop`, puis sur **Installer**. Gardez Plan maison ouvert, mettez votre plan dans Téléchargements et demandez : « Transforme le plan "maison.pdf" en maison dans Plan maison ».
 - **Dans l'éditeur** : le bouton **Demander à Claude** fonctionne avec une [clé API](https://platform.claude.com/settings/keys), facturée à l'usage.
@@ -73,17 +71,21 @@ Quand vous utilisez Claude, le contenu du plan est envoyé à Anthropic.
 
 Vos plans sont enregistrés dans votre navigateur : utilisez toujours le même, et n'effacez pas ses données pour `localhost`. Une copie de chaque plan est aussi écrite dans le sous-dossier `mes-plans`.
 
-**Pour mettre à jour**, fermez la fenêtre du terminal, téléchargez le nouveau ZIP et refaites les étapes 2 à 4. Vos plans restent dans le navigateur. Gardez l'ancien dossier `mes-plans` si vous tenez à ses copies.
+**Pour mettre à jour**, fermez la fenêtre de texte, téléchargez le nouveau ZIP et refaites l'installation. Vos plans restent dans le navigateur. Gardez l'ancien dossier `mes-plans` si vous tenez à ses copies.
+
+La version en ligne et la version installée ne partagent pas leurs plans. Pour passer de l'une à l'autre : **Fichier → Télécharger le JSON**, puis **Fichier → Importer un JSON**.
 
 ## En cas de problème
 
 | Message ou symptôme | Solution |
 |---|---|
-| `npm` est introuvable | Installez Node.js (étape 1), puis rouvrez le terminal. |
-| `Could not read package.json` | Le terminal n'est pas dans le bon dossier : refaites l'étape 3. |
-| « La préparation a échoué » | Vérifiez que Node.js est en version 24 ou plus avec `node -v`, puis relancez `npm ci` et `npm run maison`. |
-| « Un autre programme occupe le port 47300 » | Fermez l'autre programme, ou redémarrez l'ordinateur. |
-| La page ne s'affiche plus | La fenêtre du terminal a été fermée : relancez Plan maison. |
+| « Le téléchargement a échoué » | Vérifiez la connexion à Internet, puis double-cliquez de nouveau sur le fichier d'installation. |
+| « Le ZIP n'est pas décompressé » | Faites un clic droit sur le ZIP, puis **Extraire tout**, et ouvrez le nouveau dossier. |
+| « Un autre programme occupe le port 47300 » | Redémarrez l'ordinateur, puis relancez Plan maison. |
+| La page ne s'affiche plus | La fenêtre de texte a été fermée : double-cliquez sur **Plan maison**, sur le Bureau. |
+| « Le dossier de Plan maison a été déplacé » | Ouvrez le dossier et double-cliquez de nouveau sur le fichier d'installation. |
+
+Si vous préférez le terminal, avec [Node.js](https://nodejs.org/fr/download) 24 ou plus récent : `npm ci`, puis `npm run maison`.
 
 ## Licence
 

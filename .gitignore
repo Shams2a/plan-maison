@@ -35,3 +35,4 @@ vite.config.ts.timestamp-*
 
 # Node.js fetched by the installers
 /.node/
+/build-en-ligne
