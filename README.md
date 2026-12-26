@@ -1,6 +1,6 @@
 # Plan maison
 
-Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des travaux. Tout tourne sur votre ordinateur, sans compte à créer.
+Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des travaux. Vos plans restent sur votre ordinateur, sans compte à créer.
 
 <p align="center">
   <img src="docs/images/plan.jpg" alt="Un plan importé, avec les murs créés par-dessus" width="49%">
@@ -14,6 +14,12 @@ Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des trav
 - **Préparer des travaux** : passer d'Avant à Après, voir ce qui est à démolir en jaune et à créer en rouge, avec les quantités.
 - **Compléter la maison** : étages, escaliers, toit, plomberie, meubles et plans de coupe.
 - **Demander à Claude** de modifier le plan avec une phrase.
+
+## Essayer en ligne, sans rien installer
+
+**[Ouvrir Plan maison](https://shams2a.github.io/plan-maison/)**
+
+Vos plans restent dans votre navigateur : rien n'est envoyé sur un serveur. Vous pouvez importer un PDF, voir la maison en 3D et préparer des travaux. Seul Claude demande la version installée.
 
 ## Installation
 
