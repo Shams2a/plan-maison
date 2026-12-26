@@ -43,7 +43,7 @@ function buildIfNeeded() {
 /** Written here rather than shipped: macOS blocks scripts that come from a download, not those made on the Mac. */
 export function launcherScript(node, folder) {
   const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
-  return `#!/bin/sh\ncd ${quote(folder)} || { echo "Le dossier de Plan maison a été déplacé. Ouvrez-le dans un terminal et relancez : npm run maison"; exit 1; }\nexec ${quote(node)} tooling/maison.mjs\n`;
+  return `#!/bin/sh\ncd ${quote(folder)} || { echo "Le dossier de Plan maison a été déplacé. Ouvrez-le dans un terminal et relancez : npm run maison"; exit 1; }\nnode=${quote(node)}\n# An update of Node can remove that exact version: take the current one then.\n[ -x "$node" ] || node=$(PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" command -v node) || { echo "Node.js est introuvable. Installez-le depuis https://nodejs.org, puis relancez."; exit 1; }\nexec "$node" tooling/maison.mjs\n`;
 }
 function addLauncher() {
   if (process.platform !== 'darwin') return;
