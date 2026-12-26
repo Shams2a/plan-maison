@@ -2,6 +2,8 @@
   import { t, locale } from '$lib/i18n';
   import { modalDialog } from '$lib/utils/modalDialog';
   import { tick } from 'svelte';
+  import { workPhase } from '$lib/works/phase';
+  import { shownProject } from '$lib/works/shownFloor';
   import { currentProject, layerVisibility } from '$lib/stores/project';
   import { projectSettings } from '$lib/stores/settings';
   import { renderPrintPage, createPrintPDF } from '$lib/utils/scaledPrint';
@@ -22,7 +24,8 @@
   const hidden = $derived(!!$currentProject && planContentHidden(activePrintFloor($currentProject), visibility));
 
   $effect(() => {
-    const project = $currentProject;
+    $workPhase; // the sheet follows the phase on screen
+    const project = $currentProject && shownProject($currentProject);
     const settings = options;
     const language = $locale;
     const shown = visibility;
@@ -40,7 +43,7 @@
 
   function downloadPDF() {
     if (!$currentProject || !canvas || !layout?.fits || rendering) return;
-    try { createPrintPDF(canvas, $currentProject, options, $locale, visibility).save(`${$currentProject.name || 'floorplan'}-${layout.scaleLabel.replaceAll(':', '-')}.pdf`); }
+    try { createPrintPDF(canvas, shownProject($currentProject), options, $locale, visibility).save(`${$currentProject.name || 'floorplan'}-${layout.scaleLabel.replaceAll(':', '-')}.pdf`); }
     catch (e) { error = e instanceof Error ? e.message : $t('print.downloadFailed'); }
   }
 </script>

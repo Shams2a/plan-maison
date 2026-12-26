@@ -36,6 +36,7 @@
   import { defaultFurnitureElevation, placedFurnitureY } from '$lib/utils/furnitureElevation';
   import { restingElevation } from '$lib/utils/furnitureStacking';
   import { hasOpenModal } from '$lib/utils/modalDialog';
+  import { shownFloor } from '$lib/works/shownFloor';
   import { resolveRoomGeometry } from '$lib/utils/roomDetection';
   import { isControlKey, isEditingField } from '$lib/utils/shortcuts';
   import {
@@ -88,7 +89,7 @@
   export function select(tag: PickTag | null) {
     finish(false);
     if (tag?.kind === 'room') {
-      const floor = get(activeFloor);
+      const floor = get(shownFloor);
       const rooms = floor ? resolveRoomGeometry(floor, get(detectedRoomsStore)).map(face => face.room) : [];
       // Properties and updateRoom look a detected room up in this store; the plan canvas that fills it is not mounted in 3D.
       detectedRoomsStore.set(rooms);
@@ -133,7 +134,7 @@
   function gather(selected: NonNullable<ReturnType<typeof selection>>) {
     outlined = []; roomEdges = [];
     if (selected.kind === 'room') {
-      const face = resolveRoomGeometry(selected.floor, get(detectedRoomsStore)).find(entry => entry.room.id === selected.id);
+      const face = resolveRoomGeometry(get(shownFloor) ?? selected.floor, get(detectedRoomsStore)).find(entry => entry.room.id === selected.id);
       const y = viewer.floorY() + 2;
       const points = (face?.polygon ?? []).map(point => new THREE.Vector3(point.x, y, point.y));
       roomEdges = points.map((point, index) => [point, points[(index + 1) % points.length]]);

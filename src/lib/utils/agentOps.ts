@@ -47,6 +47,7 @@ export function applyAgentOps(project: Project, ops: AgentOp[]): { project: Proj
       const found = findElement(next, String(op.id));
       if (!found) throw new AgentOpError(`${where}: no element with id "${op.id}".`);
       if (!op.set || typeof op.set !== 'object' || 'id' in op.set) throw new AgentOpError(`${where}: "set" must be an object of fields (not "id").`);
+      if ('work' in op.set && !['walls', 'doors', 'windows'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors and windows have a works status.`);
       // null removes an optional field (e.g. a width override); everything else replaces the field
       const item = { ...found.item };
       for (const [k, v] of Object.entries(op.set)) { if (v === null) delete item[k]; else item[k] = v; }

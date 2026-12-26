@@ -10,7 +10,7 @@
   import { openAISettings, setOpenAIModel } from '$lib/stores/aiKeys'; import { isEmbedded } from '$lib/embed/session';
   import { generateOpenAIRenderImage, validateOpenAIConfig, getEffectiveModel, normalizeBaseUrl } from '$lib/utils/openaiClient';
   import OpenAIModelPicker from '$lib/components/ai/OpenAIModelPicker.svelte';
-  import { activeFloor, currentProject, selectedElementId } from '$lib/stores/project';
+  import { currentProject, selectedElementId } from '$lib/stores/project';
   import { triggerTip } from '$lib/stores/onboarding.svelte';
   import type { Floor, Window as Win, Stair, Point } from '$lib/models/types';
   import { wallColors, type WallColor } from '$lib/utils/materials';
@@ -29,6 +29,9 @@
   import { frameScene } from '$lib/utils/frameScene';
   import { updateOrbitDamping } from '$lib/utils/orbitDamping';
   import { portableRenderSceneJSON } from '$lib/utils/portableRenderScene';
+  import { shownFloor, shownProject } from '$lib/works/shownFloor';
+  import { tintOpeningWorks } from '$lib/works/scene';
+  import { floorAtPhase } from '$lib/works/status';
   import { sceneSignature } from '$lib/utils/sceneSignature';
   import { groundWithOpenings, stairwellView } from '$lib/utils/stairwell';
   import { buildStairs } from '$lib/utils/viewer3d/sceneStairs';
@@ -940,6 +943,7 @@
     buildWindows(floor, wallGroup, partsOf);
 
     partsOf(null);
+    tintOpeningWorks(floor, wallGroup);
 
     // Furniture
     const furnitureOffsets = furnitureDepthOffsets(floor.furniture);
@@ -980,8 +984,9 @@
 
   /** Build all floors stacked vertically in 3D */
   function buildAllFloorsStacked() {
-    const project = get(currentProject);
-    if (!project || project.floors.length === 0) return;
+    const source = get(currentProject);
+    if (!source || source.floors.length === 0) return;
+    const project = shownProject(source);
 
     // Use buildWalls for the active floor first (it clears wallGroup)
     const activeF = project.floors.find(f => f.id === project.activeFloorId) ?? project.floors[0];
@@ -989,7 +994,8 @@
 
     const entries = assembleFloorStack(wallGroup, project.floors, activeF.id, (floor, group, offset) => {
       // Each floor with its own building's floors: its stairs rise to, and open, floors of that building only.
-      buildFloorIntoGroup(floor, group, offset, otherFloorsStyle, stairFloors(project, floor.id));
+      // They have no works colours, so with works in view they stand as finished.
+      buildFloorIntoGroup(floorAtPhase(floor, 'after'), group, offset, otherFloorsStyle, stairFloors(project, floor.id));
       // Picking and placement treat solid floors as covering what lies behind them.
       group.traverse(object => { object.userData.stackedFloor = true; });
     });
@@ -1007,8 +1013,9 @@
   }
 
   function rebuildScene(force = false) {
-    const project = get(currentProject);
-    if (!project || !currentFloor) return;
+    const source = get(currentProject);
+    if (!source || !currentFloor) return;
+    const project = shownProject(source);
     const signature = sceneSignature(project, currentFloor, showAllFloors, get(projectSettings).units, otherFloorsStyle);
     if (!force && signature === renderedSignature) return;
     const walkingPosition = walkthroughMode ? camera.position.clone() : null;
@@ -1057,9 +1064,10 @@
     // glass openings and reference-floor opacity keep their own settings.
     for (const child of wallMeshMap.keys()) if (child instanceof THREE.Mesh) {
       for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
-        material.transparent = wallsTransparent;
-        material.opacity = wallsTransparent ? 0.15 : 1;
-        material.depthWrite = !wallsTransparent;
+        const solid = material.userData.opacity ?? 1; // a wall to be demolished is see-through (works/scene.ts)
+        material.transparent = wallsTransparent || solid < 1;
+        material.opacity = wallsTransparent ? 0.15 : solid;
+        material.depthWrite = !material.transparent;
         material.needsUpdate = true;
       }
     }
@@ -1262,7 +1270,7 @@
     const resizeObs = new ResizeObserver(onResize);
     resizeObs.observe(container);
 
-    const unsub = activeFloor.subscribe((f) => {
+    const unsub = shownFloor.subscribe((f) => {
       if (currentFloor?.id !== f?.id) {
         closeCamera();
         if (walkthroughMode) exitWalkthroughMode();

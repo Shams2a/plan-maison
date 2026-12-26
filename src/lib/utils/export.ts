@@ -1,3 +1,5 @@
+import { WORK_COLORS } from '$lib/works/status';
+import { drawOpeningWorks } from '$lib/works/draw';
 import { openingOutlinesOn } from './projectStairOpenings';
 import { otherFloorStairLayers } from './stairOpeningDraw';
 import { prepareEntourageImage } from './entourageImages';
@@ -193,6 +195,7 @@ function drawOpeningsOnCanvas(
     if (floor.doors.includes(opening as typeof floor.doors[number])) drawDoorOnWall(cs, frame.wall, symbol as typeof floor.doors[number]);
     else drawWindowOnWall(cs, frame.wall, symbol as typeof floor.windows[number]);
   }
+  drawOpeningWorks(cs, floor, { doors: true, windows: true });
 }
 
 /**
@@ -291,7 +294,7 @@ export async function exportAsPNG(canvas: HTMLCanvasElement | null, project?: Pr
       ctx.strokeStyle = '#333';
       ctx.lineCap = 'round';
       for (const wall of visibility.walls ? floor.walls : []) {
-        ctx.lineWidth = wall.thickness;
+        ctx.lineWidth = wall.thickness; ctx.strokeStyle = wall.work ? WORK_COLORS[wall.work].fill : '#333';
         ctx.beginPath();
         ctx.moveTo(wall.start.x - minX + pad, wall.start.y - minY + pad);
         if (wall.curvePoint) ctx.quadraticCurveTo(wall.curvePoint.x - minX + pad, wall.curvePoint.y - minY + pad, wall.end.x - minX + pad, wall.end.y - minY + pad);
@@ -420,8 +423,8 @@ export function exportAsSVG(project: Project, language: Locale = 'en', visibilit
     const y1 = w.start.y - minY + pad;
     const x2 = w.end.x - minX + pad;
     const y2 = w.end.y - minY + pad;
-    if (w.curvePoint) paths += `  <path d="M ${x1} ${y1} Q ${w.curvePoint.x - minX + pad} ${w.curvePoint.y - minY + pad} ${x2} ${y2}" fill="none" stroke="#333" stroke-width="${w.thickness}" stroke-linecap="round"/>\n`;
-    else paths += `  <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#333" stroke-width="${w.thickness}" stroke-linecap="round"/>\n`;
+    if (w.curvePoint) paths += `  <path d="M ${x1} ${y1} Q ${w.curvePoint.x - minX + pad} ${w.curvePoint.y - minY + pad} ${x2} ${y2}" fill="none" stroke="${w.work ? WORK_COLORS[w.work].fill : '#333'}" stroke-width="${w.thickness}" stroke-linecap="round"/>\n`;
+    else paths += `  <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${w.work ? WORK_COLORS[w.work].fill : '#333'}" stroke-width="${w.thickness}" stroke-linecap="round"/>\n`;
   }
 
   for (const {item,def,custom,aspect} of entourage) {
@@ -793,7 +796,7 @@ function renderPDF(project: Project, preparedImages: ReadonlyMap<string,HTMLImag
   ctx.strokeStyle = '#333';
   ctx.lineCap = 'round';
   for (const wall of visibility.walls ? floor.walls : []) {
-    ctx.lineWidth = wall.thickness;
+    ctx.lineWidth = wall.thickness; ctx.strokeStyle = wall.work ? WORK_COLORS[wall.work].fill : '#333';
     ctx.beginPath();
     ctx.moveTo(wall.start.x - minX + pad, wall.start.y - minY + pad);
     if (wall.curvePoint) ctx.quadraticCurveTo(wall.curvePoint.x - minX + pad, wall.curvePoint.y - minY + pad, wall.end.x - minX + pad, wall.end.y - minY + pad);

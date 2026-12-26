@@ -1,3 +1,5 @@
+import { drawOpeningWorks } from '$lib/works/draw';
+import { WORK_COLORS } from '$lib/works/status';
 import { openingOutlinesOn } from './projectStairOpenings';
 import { otherFloorStairLayers } from './stairOpeningDraw';
 import jsPDF from 'jspdf';
@@ -69,7 +71,7 @@ export function renderPrintPage(canvas: HTMLCanvasElement, project: Project, opt
   ctx.lineCap = 'round';
   for (const wall of visibility.walls ? floor.walls : []) {
     const a = worldToScreen(cs, wall.start.x, wall.start.y), b = worldToScreen(cs, wall.end.x, wall.end.y);
-    ctx.lineWidth = wall.thickness * cs.zoom;
+    ctx.lineWidth = wall.thickness * cs.zoom; ctx.strokeStyle = wall.work ? WORK_COLORS[wall.work].fill : '#334155';
     ctx.beginPath(); ctx.moveTo(a.x, a.y);
     if (wall.curvePoint) {
       const c = worldToScreen(cs, wall.curvePoint.x, wall.curvePoint.y);
@@ -79,6 +81,7 @@ export function renderPrintPage(canvas: HTMLCanvasElement, project: Project, opt
   }
   for (const door of floor.doors) { const wall = floor.walls.find(w => w.id === door.wallId); if (wall) drawDoorOnWall(cs, wall, door); }
   for (const win of floor.windows) { const wall = floor.walls.find(w => w.id === win.wallId); if (wall) drawWindowOnWall(cs, wall, win); }
+  drawOpeningWorks(cs, floor, { doors: true, windows: true });
   // Under furniture, stairs and notes, as in the editor and the other exports, so an uploaded symbol cannot cover a label.
   drawEntourageItems(cs, floor, null, project.customEntourage);
   for (const item of floor.furniture) drawFurnitureItem(cs, item, false, furnitureCaption(item, project, language));

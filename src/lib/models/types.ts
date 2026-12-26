@@ -42,6 +42,8 @@ export interface Wall {
   exteriorTexture?: string;
   /** Web editor only: the wall cannot be moved, resized, reshaped or deleted. Absent = unlocked. */
   locked?: boolean;
+  /** Web editor only: works status (src/lib/works/). 'demolish' or 'new'; absent = existing and kept. */
+  work?: 'demolish' | 'new';
 }
 
 export function validWallHeight(value: unknown): value is number {
@@ -98,6 +100,8 @@ export interface Door {
   frameColor?: string;
   /** Leaf design for single and double doors. Defaults to 'slab'. */
   leafStyle?: 'slab' | 'shaker' | 'glazedShaker' | 'victorian' | 'glazedVictorian' | 'glazed';
+  /** Web editor only: works status (src/lib/works/). 'demolish' or 'new'; absent = existing and kept. */
+  work?: 'demolish' | 'new';
 }
 
 export interface Window {
@@ -109,6 +113,8 @@ export interface Window {
   height: number;
   sillHeight: number;
   type: 'standard' | 'fixed' | 'casement' | 'sliding' | 'bay';
+  /** Web editor only: works status (src/lib/works/). 'demolish' or 'new'; absent = existing and kept. */
+  work?: 'demolish' | 'new';
 }
 
 export interface FurnitureItem {

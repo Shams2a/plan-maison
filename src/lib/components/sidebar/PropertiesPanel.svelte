@@ -47,6 +47,8 @@
   import NorthControls from './NorthControls.svelte';
   import RoomWallColor from './RoomWallColor.svelte';
 
+  import { shownFloor } from '$lib/works/shownFloor';
+  import WorkStatusField from '$lib/works/WorkStatusField.svelte';
   let floor = $state<Floor | null>(null);
   let selId: string | null = $state(null);
   let selRoomId: string | null = $state(null);
@@ -83,7 +85,7 @@
   let hasBgImage = $derived(!!floor?.backgroundImage);
   // Worked out only while a wall's properties are showing.
   let outerWallsLocked = $derived(!!selectedWall && !!floor && outerWallLock(floor.walls).allLocked);
-  let roomFaces = $derived(floor && selRoomId ? resolveRoomGeometry(floor, detectedRooms) : []);
+  let roomFaces = $derived($shownFloor && selRoomId ? resolveRoomGeometry($shownFloor, detectedRooms) : []);
   // Background image position: X/Y state where a reference point of the image is on the rulers.
   // The lower left corner needs the image's pixel size; until that is known the centre is used.
   let bgSource = $derived(floor?.backgroundImage?.dataUrl);
@@ -462,6 +464,7 @@
       >{selectedWall.locked ? `🔒 ${$t('furnitureProperties.locked')}` : '🔓'}</button>
     </h3>
     <div class="space-y-3">
+      <WorkStatusField item={selectedWall} />
       {#if selectedWall.locked}<p role="status" class="text-xs text-amber-800 bg-amber-50 rounded p-2">{$t('wallLock.lockedHelp')}</p>{/if}
       <button data-outer-wall-lock class="w-full text-left text-xs text-blue-600 hover:text-blue-800 underline" onclick={() => setOuterWallsLocked(!outerWallsLocked)}>{$t(outerWallsLocked ? 'wallLock.unlockOuter' : 'wallLock.lockOuter')}</button>
       <label class="block">
@@ -636,6 +639,7 @@
       {$t('openingProperties.door')}
     </h3>
     <div class="space-y-3">
+      <WorkStatusField item={selectedDoor} wall={floor?.walls.find(wall => wall.id === selectedDoor?.wallId)} />
       <label class="block">
         <span class="text-xs text-gray-500">{$t('openingProperties.width')} ({unitLabel()})</span>
         <input type="number" value={displayValue(selectedDoor.width)} oninput={onDoorWidth} onblur={onDoorWidth} step="any" min="0" class="w-full px-2 py-1 border border-gray-200 rounded text-sm" />
@@ -745,6 +749,7 @@
       {$t('openingProperties.window')}
     </h3>
     <div class="space-y-3">
+      <WorkStatusField item={selectedWindow} wall={floor?.walls.find(wall => wall.id === selectedWindow?.wallId)} />
       <label class="block">
         <span class="text-xs text-gray-500">{$t('openingProperties.type')}</span>
         <select value={selectedWindow.type ?? 'standard'} onchange={onWindowType} class="w-full px-2 py-1 border border-gray-200 rounded text-sm">

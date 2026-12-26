@@ -1770,6 +1770,7 @@ export const es = {
   "undoAction.viewRename": "Nombre de la vista cambiado",
   "undoAction.viewUpdate": "Vista actualizada",
   "undoAction.viewDelete": "Vista eliminada",
+  "undoAction.works": "Estado de obra modificado",
   "north.heading": "Flecha del norte",
   "north.purpose": "Indica en el plano hacia dónde está el norte.",
   "north.show": "Mostrar la flecha del norte en el plano",

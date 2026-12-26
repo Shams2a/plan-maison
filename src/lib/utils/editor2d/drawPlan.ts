@@ -10,6 +10,7 @@ import { locale } from '$lib/i18n';
 import { furnitureCaption } from '$lib/i18n/furnitureNames';
 import { drawFitMarkers } from '$lib/utils/backgroundImageFit';
 import { drawDoorDistanceDimensions as _drawDoorDistanceDimensions, drawWindowDistanceDimensions as _drawWindowDistanceDimensions, drawWall as _drawWall, drawDoorOnWall as _drawDoorOnWall, drawWindowOnWall as _drawWindowOnWall, drawFurnitureItem, drawPersistedMeasurements as _drawPersistedMeasurements, drawAnnotation as _drawAnnotation, drawAnnotations as _drawAnnotations, drawTextAnnotations as _drawTextAnnotations, drawWallJoints as _drawWallJoints, drawSnapPoints as _drawSnapPoints, drawRooms as _drawRooms, drawGuides as _drawGuides, drawStair as _drawStair, drawColumn as _drawColumn, drawFloorBelowGhost as _drawFloorBelowGhost, drawEntourageItems as _drawEntourageItems, drawEntourageGhost as _drawEntourageGhost, drawMinimap as _drawMinimap } from '$lib/utils/canvasRenderer';
+import { drawOpeningWorks } from '$lib/works/draw';
 import { getEntourageDef } from '$lib/utils/entourageCatalog';
 import { byElevation } from '$lib/utils/furnitureStacking';
 import { drawNorthArrow } from '$lib/utils/northArrow';
@@ -173,6 +174,8 @@ export function draw(ed: Editor2D) {
       }
     }
   }
+
+  drawOpeningWorks(ed.getCS(), floor, { doors: ed.showDoors, windows: ed.showWindows });
 
   // Entourage (2D presentation symbols) — under furniture
   if (ed.layerVis.entourage) {

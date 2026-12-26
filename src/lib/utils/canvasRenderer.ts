@@ -1,3 +1,4 @@
+import { WORK_COLORS } from '$lib/works/status';
 import { getEntourageImage } from './entourageImages';
 import { roomHoles, traceRoomRings } from './roomNesting';
 import { SPIRAL_START_ANGLE, SPIRAL_SWEEP, stairIsFlipped, stairLocalBounds } from './stairPlanGeometry';
@@ -189,8 +190,8 @@ export function drawWall(
       innerPts.push({ x: px - nx, y: py - ny });
     }
 
-    ctx.fillStyle = selected ? paletteOf(cs).wallSelectedFill : paletteOf(cs).wallFill;
-    ctx.strokeStyle = selected ? paletteOf(cs).wallSelectedStroke : paletteOf(cs).wallStroke;
+    ctx.fillStyle = selected ? paletteOf(cs).wallSelectedFill : w.work ? WORK_COLORS[w.work].fill : paletteOf(cs).wallFill;
+    ctx.strokeStyle = selected ? paletteOf(cs).wallSelectedStroke : w.work ? WORK_COLORS[w.work].stroke : paletteOf(cs).wallStroke;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(outerPts[0].x, outerPts[0].y);
@@ -259,8 +260,8 @@ export function drawWall(
   const nx = (-dy / len) * thickness / 2;
   const ny = (dx / len) * thickness / 2;
 
-  ctx.fillStyle = selected ? paletteOf(cs).wallSelectedFill : paletteOf(cs).wallFill;
-  ctx.strokeStyle = selected ? paletteOf(cs).wallSelectedStroke : paletteOf(cs).wallStroke;
+  ctx.fillStyle = selected ? paletteOf(cs).wallSelectedFill : w.work ? WORK_COLORS[w.work].fill : paletteOf(cs).wallFill;
+  ctx.strokeStyle = selected ? paletteOf(cs).wallSelectedStroke : w.work ? WORK_COLORS[w.work].stroke : paletteOf(cs).wallStroke;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(s.x + nx, s.y + ny);
@@ -1543,23 +1544,26 @@ export function drawRooms(
 
 export function drawWallJoints(cs: CanvasState, floor: Floor, selId: string | null): void {
   const { ctx, zoom } = cs;
-  const epMap = new Map<string, { x: number; y: number; thickness: number; selected: boolean }[]>();
+  const epMap = new Map<string, { x: number; y: number; thickness: number; selected: boolean; work: Wall['work'] }[]>();
   for (const w of floor.walls) {
     const sel = w.id === selId;
     for (const ep of [w.start, w.end]) {
       const key = `${Math.round(ep.x)},${Math.round(ep.y)}`;
       if (!epMap.has(key)) epMap.set(key, []);
-      epMap.get(key)!.push({ x: ep.x, y: ep.y, thickness: w.thickness, selected: sel });
+      epMap.get(key)!.push({ x: ep.x, y: ep.y, thickness: w.thickness, selected: sel, work: w.work });
     }
   }
-  for (const [, entries] of epMap) {
-    if (entries.length < 2) continue;
+  for (const [, joined] of epMap) {
+    if (joined.length < 2) continue;
+    // A corner looks like the walls that stay, else like the ones to be built.
+    const kept = joined.filter(e => !e.work), built = joined.filter(e => e.work === 'new');
+    const entries = kept.length ? kept : built.length ? built : joined, work = entries[0].work;
     const anySelected = entries.some(e => e.selected);
     const maxThickness = Math.max(...entries.map(e => e.thickness));
     const s = wts(cs, entries[0].x, entries[0].y);
     const r = Math.max(maxThickness * zoom, 4) / 2 + 0.5;
-    ctx.fillStyle = anySelected ? paletteOf(cs).wallSelectedFill : paletteOf(cs).wallFill;
-    ctx.strokeStyle = anySelected ? paletteOf(cs).wallSelectedStroke : paletteOf(cs).wallStroke;
+    ctx.fillStyle = anySelected ? paletteOf(cs).wallSelectedFill : work ? WORK_COLORS[work].fill : paletteOf(cs).wallFill;
+    ctx.strokeStyle = anySelected ? paletteOf(cs).wallSelectedStroke : work ? WORK_COLORS[work].stroke : paletteOf(cs).wallStroke;
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }

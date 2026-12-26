@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PdfImport from '$lib/works/PdfImport.svelte';
+  import { w } from '$lib/works/messages';
   import { t } from '$lib/i18n';
   import { roomPresetLabels, roomTemplateLabels } from '$lib/i18n/roomLabels';
   import { modalDialog } from '$lib/utils/modalDialog';
@@ -135,15 +137,20 @@
     return png.startsWith('data:image/png;base64,') ? png : undefined;
   }
 
+  let pdfImport = $state<PdfImport>();
+  const isPdfFile = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
   function onImportImage() {
     const input = document.createElement('input');
     input.type = 'file';
     // The formats a project package shares with iPhone, plus WebP, which is re-encoded as PNG.
-    input.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    input.accept = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.pdf';
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
       unsupportedImage = false;
+      if (isPdfFile(file)) { largeImageWarning = false; void pdfImport?.open(file); return; }
+      pdfImport?.reset();
       const dataUrl = await tracingImageDataUrl(file).catch(() => undefined);
       if (!dataUrl) { unsupportedImage = true; return; }
       // A large image still imports; the note under the button replaces the old blocking alert.
@@ -378,10 +385,11 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
           </div>
           <div class="text-left">
-            <div class="font-medium">{$t('buildTools.image')}</div>
-            <div class="text-xs text-gray-400">{$t('buildTools.imageHelp')}</div>
+            <div class="font-medium">{$w('importPlan')}</div>
+            <div class="text-xs text-gray-400">{$w('importPlanHelp')}</div>
           </div>
         </button>
+        <PdfImport bind:this={pdfImport} />
         {#if largeImageWarning}
           <div role="status" class="mb-1 flex items-start justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
             <p><span class="font-semibold">{$t('buildTools.largeImageTitle')}</span> {$t('buildTools.largeImage')}</p>

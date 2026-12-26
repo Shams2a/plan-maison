@@ -95,7 +95,12 @@ export function exportDXF(project: Project, language: Locale = 'en', visibility:
 
   // One continuous outline per wall run, separated by openings.
   d.setActiveLayer('WALLS');
+  const workLayers = new Set<string>();
   for (const wall of visibility.walls ? floor.walls : []) {
+    // Marked works get a layer each, only in a plan that has them.
+    const layer = wall.work === 'demolish' ? 'WALLS_DEMOLISH' : wall.work ? 'WALLS_NEW' : 'WALLS';
+    if (wall.work && !workLayers.has(layer)) { d.addLayer(layer, wall.work === 'demolish' ? 2 : 1, 'CONTINUOUS'); workLayers.add(layer); }
+    d.setActiveLayer(layer);
     const openings = [...floor.doors, ...floor.windows].filter(o => o.wallId === wall.id);
     for (const outline of planWallOutlines(wall, openings)) {
       d.drawPolyline([...outline, outline[0]].map(p => [p.x, -p.y]));

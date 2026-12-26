@@ -1,5 +1,6 @@
 import type { Point, Wall } from '$lib/models/types';
 import { wallPathSpans } from './wallProfiles';
+import { standingWalls } from '$lib/works/status';
 
 type Interval = [number, number];
 type Edge = [Point, Point];
@@ -81,7 +82,7 @@ function extentOf(points: Point[]): Extent {
 /** Square-capped footprint of each wall span: the caps close corners and T junctions. Null on an invalid wall. */
 function wallFootprints(walls: Wall[]): Point[][] | null {
   const footprints: Point[][] = [];
-  for (const wall of walls) {
+  for (const wall of standingWalls(walls)) {
     if (!Number.isFinite(wall.thickness) || wall.thickness <= 0) return null;
     for (const span of wallPathSpans(wall)) {
       const dx = span.end.x - span.start.x, dy = span.end.y - span.start.y;

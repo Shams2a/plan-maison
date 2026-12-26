@@ -1770,6 +1770,7 @@ export const ko = {
   "undoAction.viewRename": "보기 이름 변경",
   "undoAction.viewUpdate": "보기 업데이트",
   "undoAction.viewDelete": "보기 삭제",
+  "undoAction.works": "공사 상태 변경",
   "north.heading": "방위표",
   "north.purpose": "평면도에서 어느 쪽이 북쪽인지 표시합니다.",
   "north.show": "평면도에 방위표 표시",

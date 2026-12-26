@@ -24,6 +24,7 @@
   import { floorElementCount } from '$lib/utils/elementPlaces'; import { roomPolygonsStore } from '$lib/stores/roomGeometry';
   import { detectOuterWalls } from '$lib/utils/outerWalls';
   import { getMaterial } from '$lib/utils/materials';
+  import { shownFloor, shownProject } from '$lib/works/shownFloor'; import { workPhase } from '$lib/works/phase';
   import { viewOnly, beforeLook } from '$lib/stores/viewOnly';
   import type { NudgeKey } from '$lib/utils/nudge';
   import { focusInlineEditor } from '$lib/utils/inlineEditorFocus';
@@ -468,7 +469,7 @@
         zoomToFit();
       });
     }
-    const unsub1 = activeFloor.subscribe((f) => {
+    const unsub1 = shownFloor.subscribe((f) => {
       const viewKey = f ? JSON.stringify([get(currentProject)?.id, f.id]) : null;
       if (viewKey !== activeViewKey) {
         if (activeViewKey) floorViews.set(activeViewKey, { x: camX, y: camY, zoom, minimumZoom, fitted: initialFitDone });
@@ -494,6 +495,7 @@
       markDirty();
       queueInitialFit();
     });
+    const unsubPhase = workPhase.subscribe(() => { const pr = get(currentProject); floorBelow = getFloorBelow(pr && shownProject(pr)); markDirty(); });
     const unsub2 = selectedElementId.subscribe((id) => {
       currentSelectedId = id;
       if (id) {
@@ -538,7 +540,7 @@
     const unsubEnt1 = placingEntourageId.subscribe((id) => { currentEntourageDefId = id; if (id) { placingStair.set(false); placingColumn.set(false); } markDirty(); });
     const unsubEnt2 = currentProject.subscribe((pr) => {
       customEntourageDefs = pr?.customEntourage;
-      floorBelow = getFloorBelow(pr);
+      floorBelow = getFloorBelow(pr && shownProject(pr));
       otherBuildings = otherBuildingsUnderlay(pr);
       queueInitialFit();
       markDirty();

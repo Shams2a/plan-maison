@@ -24,6 +24,8 @@ import { mergeRoomPlanFloors, selectableContentIds, type AddedContent } from '$l
 import { movePlanSelection } from '$lib/utils/moveToFloor';
 import { doorJoin } from '$lib/utils/scanAlignment';
 import { nudgeFloor, type NudgeOutcome } from '$lib/utils/nudge';
+import { workPhase } from '$lib/works/phase';
+import { elementsOf, recordAfterEdit, type WorkStatus } from '$lib/works/status';
 import { isWallLocked, lockedWallIds, nextWallLock, outerWallLock, unlockedWallUpdates } from '$lib/utils/wallLock';
 import { noticeWallLocked, withdrawUndoNotice } from './planNotice';
 import { announce, quietly } from './announce';
@@ -440,7 +442,9 @@ function mutate(fn: (floor: Floor) => void, description?: string, coalesceKey?: 
   const before = JSON.stringify(p);
   // Inside an undo group the group's end settles stacks once, against the state it began from.
   const furnitureBefore = undoGroupDepth === 0 ? placementCopy(floor.furniture) : null;
+  const elementsBefore = get(workPhase) === 'after' ? elementsOf(floor) : null;
   fn(floor);
+  if (elementsBefore) recordAfterEdit(floor, elementsBefore);
   if (furnitureBefore) settleFloorStacks(floor, furnitureBefore);
   if (JSON.stringify(p) === before) return;
   snapshot(description, coalesceKey, before);
@@ -472,6 +476,16 @@ function refusedByLock(id: string): boolean {
   if (!lockedWall(id)) return false;
   noticeWallLocked();
   return true;
+}
+
+/** Mark walls, doors and windows as to be demolished or built; null makes them existing again. One Undo step. */
+export function setWorkStatus(ids: ReadonlySet<string>, status: WorkStatus | null) {
+  mutate((f) => {
+    for (const item of [...f.walls, ...f.doors, ...f.windows]) {
+      if (!ids.has(item.id)) continue;
+      if (status) item.work = status; else delete item.work;
+    }
+  }, 'Changed works status');
 }
 
 export function removeWall(id: string) {

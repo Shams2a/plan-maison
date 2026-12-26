@@ -1770,6 +1770,7 @@ export const ja = {
   "undoAction.viewRename": "ビューの名前を変更",
   "undoAction.viewUpdate": "ビューを更新",
   "undoAction.viewDelete": "ビューを削除",
+  "undoAction.works": "工事区分を変更",
   "north.heading": "方位記号",
   "north.purpose": "平面図上で、どちらが北かを示します。",
   "north.show": "間取り図に方位記号を表示",

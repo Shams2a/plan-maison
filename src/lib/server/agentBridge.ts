@@ -2,6 +2,7 @@ import { mkdir, writeFile, rename, readFile, readdir, stat } from 'node:fs/promi
 import { watch } from 'node:fs';
 import path from 'node:path';
 import { applyAgentOps, leanProject, listElements, summarizeProject } from '$lib/utils/agentOps';
+import { listWorks, workQuantities } from '$lib/works/quantities';
 import { readProject } from '$lib/utils/projectValidation';
 
 /**
@@ -15,7 +16,7 @@ import { readProject } from '$lib/utils/projectValidation';
  * With a mirror folder, agents don't need an open tab: without one, reads and edits work on the mirrored file
  * (same validated operations), and a tab that later opens the project catches up from it (see syncTab).
  */
-export type BridgeKind = 'status' | 'summary' | 'get' | 'list' | 'apply' | 'replace' | 'library' | 'delete';
+export type BridgeKind = 'status' | 'summary' | 'get' | 'list' | 'works' | 'apply' | 'replace' | 'library' | 'delete';
 interface Tab { id: string; send: (event: string, data: unknown) => void; projectId: string | null; seen: number }
 interface Pending { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
 interface Hub { tabs: Map<string, Tab>; pending: Map<string, Pending>; seq: number; written: Map<string, string>; watching?: string }
@@ -130,6 +131,7 @@ async function viaMirror(kind: BridgeKind, args: Record<string, any>, dir: strin
     case 'status': return { projectId: project.id, name: project.name, via: 'mirror' };
     case 'summary': return { ...summarizeProject(project), via: 'mirror' };
     case 'get': return leanProject(project);
+    case 'works': return { items: listWorks(project), quantities: workQuantities(project), via: 'mirror' };
     case 'list': return listElements(project, args);
     case 'apply': {
       const { project: next, changed } = applyAgentOps(project, args.ops);

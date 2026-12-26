@@ -1770,6 +1770,7 @@ export const pt = {
   "undoAction.viewRename": "Vista renomeada",
   "undoAction.viewUpdate": "Vista atualizada",
   "undoAction.viewDelete": "Vista excluída",
+  "undoAction.works": "Estado da obra alterado",
   "north.heading": "Seta do norte",
   "north.purpose": "Mostra na planta para que lado fica o norte.",
   "north.show": "Mostrar a seta do norte na planta",

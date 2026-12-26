@@ -1770,6 +1770,7 @@ export const de = {
   "undoAction.viewRename": "Ansicht umbenannt",
   "undoAction.viewUpdate": "Ansicht aktualisiert",
   "undoAction.viewDelete": "Ansicht gelöscht",
+  "undoAction.works": "Baustatus geändert",
   "north.heading": "Nordpfeil",
   "north.purpose": "Zeigt im Grundriss, wo Norden ist.",
   "north.show": "Nordpfeil im Grundriss anzeigen",

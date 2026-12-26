@@ -29,3 +29,6 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Plans saved by `npm run maison`
+/mes-plans/

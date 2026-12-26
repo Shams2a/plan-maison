@@ -8,6 +8,7 @@ import { buildWallSegments, baseboardSegment, wallProfileSpans, wallPathProfile,
 import { faceRuns, roomWallPainter, type FaceStretch } from '$lib/utils/roomWallColors';
 import { DEPTH_ORDER, depthOffset } from '$lib/utils/depthOrder';
 import { getWallTextureCanvas } from '$lib/utils/textureGenerator';
+import { workMaterial } from '$lib/works/scene';
 import { ownColorCanvasTexture } from '$lib/utils/viewerTextures';
 
 /** The thinnest a wall is drawn in 3D, in cm. */
@@ -89,6 +90,7 @@ export function buildWallBodies(floor: Floor, wallGroup: THREE.Group, wallMeshMa
     } else {
       exteriorMat = defaultExteriorMat;
     }
+    if (wall.work) interiorMat = exteriorMat = workMaterial(wall.work);
     const startH = getWallStartHeight(wall);
     const endH = getWallEndHeight(wall);
     // A face with nothing of its own (it fell back to a default above) takes the wall colour of the room it

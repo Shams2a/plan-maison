@@ -1,3 +1,4 @@
+import { standingWalls } from '$lib/works/status';
 import type { Wall, Point, Room, Floor } from '$lib/models/types';
 import { wallPathSpans } from './wallProfiles';
 import { roomHoles, roomInteriorPoint } from './roomNesting';
@@ -20,7 +21,9 @@ interface Edge {
  * Find endpoint T-junctions and intersections between faceted wall segments.
  * Split such walls into sub-segments so the graph correctly represents all connections.
  */
-function splitWallsAtJunctions(walls: Wall[]): Edge[] {
+function splitWallsAtJunctions(allWalls: Wall[]): Edge[] {
+  // A wall marked as demolished bounds no room (src/lib/works/).
+  const walls = standingWalls(allWalls);
   // Collect all endpoints
   const endpoints: Point[] = [];
   for (const w of walls) {
@@ -405,7 +408,8 @@ export function getRoomPolygon(room: Room, walls: Wall[]): Point[] {
 interface WallGraph { ids: string[]; path: Float64Array; edges: Edge[]; faces: RoomFace[] }
 let lastGraph: WallGraph | null = null;
 
-function wallGraph(walls: Wall[]): WallGraph {
+function wallGraph(allWalls: Wall[]): WallGraph {
+  const walls = standingWalls(allWalls); // before the comparison below, which looks at paths only
   const path = new Float64Array(walls.length * 6);
   let same = lastGraph?.ids.length === walls.length;
   for (let i = 0; i < walls.length; i++) {

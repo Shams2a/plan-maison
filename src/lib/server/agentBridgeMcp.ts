@@ -1,4 +1,5 @@
 import { BridgeError, request, status, type BridgeKind } from './agentBridge';
+import { AgentOpError } from '$lib/utils/agentOps';
 
 /** MCP server (streamable HTTP, stateless) for the local agent bridge: read and edit the project open in the editor. */
 export const BRIDGE_MCP_SERVER_INFO = { name: 'openplan3d-local', version: '0.1.0' };
@@ -6,12 +7,16 @@ export const BRIDGE_MCP_INSTRUCTIONS =
   'Edits the floor plan open in a local OpenPlan3D editor tab, live. Lengths are CENTIMETRES in plan coordinates (x right, ' +
   'y down), angles degrees clockwise. Elements are addressed by id (list_elements / get_project). Each edit_project call is ' +
   'one Undo step in the editor and is validated like an import; if anything is invalid nothing changes. Prefer small ' +
-  'targeted ops over replace_project.';
+  'targeted ops over replace_project. Renovation: a wall, door or window without `work` is existing; work:"demolish" goes, ' +
+  'work:"new" is to be built. For a renovation change never remove or move an existing element: mark it with set_work and ' +
+  'add the new one with work:"new". An opening in a marked wall follows its wall. The plan does not know which walls carry ' +
+  'load: say so when demolition is discussed.';
 
 const opSchema = {
   type: 'object',
   description: 'One of: {op:"update", id, set:{field: value|null}} (null removes an optional field); ' +
-    '{op:"add", floorId, collection, item:{id, ...}}; {op:"remove", id}; {op:"updateFloor", floorId, set:{name|level|elevation|slabThickness}}',
+    '{op:"add", floorId, collection, item:{id, ...}} (wall: start:{x,y}, end:{x,y}, thickness, height, work?; ' +
+    'door: wallId, position 0-1 along the wall to its centre, width, height, type, work?; window: the same and sillHeight); {op:"remove", id}; {op:"updateFloor", floorId, set:{name|level|elevation|slabThickness}}',
   properties: { op: { type: 'string', enum: ['update', 'add', 'remove', 'updateFloor'] } }, required: ['op'],
 };
 const projectId = { type: 'string', description: 'Optional: only act if this project is the one open' };
@@ -25,6 +30,10 @@ export function bridgeTools() {
       inputSchema: { type: 'object', properties: { floorId: { type: 'string' }, collection: { type: 'string' }, query: { type: 'string' }, limit: { type: 'number' }, projectId } } },
     { name: 'edit_project', description: 'Apply operations to the open project as ONE Undo step (all or nothing). Returns the changed ids.',
       inputSchema: { type: 'object', properties: { ops: { type: 'array', items: opSchema }, description: { type: 'string', description: 'Undo history label' }, projectId }, required: ['ops'] } },
+    { name: 'get_works', annotations: { readOnlyHint: true }, description: 'Renovation works of the open project: every wall, door and window marked demolish or new, and the quantities per floor and in total in metres, m² and m³ (walls down and up, openings to wall up and to cut, floor area before and after). Use these figures; do not work out your own.',
+      inputSchema: { type: 'object', properties: { projectId } } },
+    { name: 'set_work', description: 'Mark walls, doors and windows as "demolish", "new" (to be built) or "existing" (no works), as ONE Undo step (all or nothing).',
+      inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, status: { type: 'string', enum: ['existing', 'demolish', 'new'] }, projectId }, required: ['ids', 'status'] } },
     { name: 'replace_project', description: 'Replace the open project with a full project JSON (same id), as one Undo step. With open=true a project with another id is opened instead, after the current plan is saved; an id the library already holds opens as a copy with a new id (see "opened"). Use for regenerated plans; prefer edit_project for changes.',
       inputSchema: { type: 'object', properties: { project: { type: 'object' }, open: { type: 'boolean' }, description: { type: 'string' }, projectId: { type: 'string', description: 'Optional: the project id open in the tab that should do this' } }, required: ['project'] } },
     { name: 'list_library', annotations: { readOnlyHint: true }, description: 'Projects in the browser library of the connected editor tab (id, name, last change). Needs an open tab.', inputSchema: { type: 'object', properties: {} } },
@@ -37,7 +46,7 @@ class ToolError extends Error {}
 async function callTool(name: string, args: Record<string, any>) {
   const relay = async (kind: BridgeKind, a: Record<string, unknown>) => {
     try { return await request(kind, a, kind === 'replace' ? 60_000 : 15_000); }
-    catch (error) { if (error instanceof BridgeError) throw new ToolError(error.message); throw error; }
+    catch (error) { if (error instanceof BridgeError || error instanceof AgentOpError) throw new ToolError(error.message); throw error; }
   };
   switch (name) {
     case 'status': return status();
@@ -50,6 +59,13 @@ async function callTool(name: string, args: Record<string, any>) {
     case 'edit_project':
       if (!Array.isArray(args.ops)) throw new ToolError('"ops" must be an array.');
       return relay('apply', args);
+    case 'get_works': return relay('works', { projectId: args.projectId });
+    case 'set_work': {
+      if (!Array.isArray(args.ids) || !args.ids.length) throw new ToolError('"ids" must be a non-empty array.');
+      if (!['existing', 'demolish', 'new'].includes(args.status)) throw new ToolError('"status" must be existing, demolish or new.');
+      const work = args.status === 'existing' ? null : args.status;
+      return relay('apply', { ops: args.ids.map(id => ({ op: 'update', id, set: { work } })), description: 'Changed works status', projectId: args.projectId });
+    }
     case 'replace_project':
       if (!args.project || typeof args.project !== 'object') throw new ToolError('"project" must be a project object.');
       return relay('replace', args);

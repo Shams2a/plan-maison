@@ -35,6 +35,7 @@
   import CommandPalette from '$lib/components/editor/CommandPalette.svelte';
   import ElevationView from '$lib/components/editor/ElevationView.svelte';
   import PrintLayout from '$lib/components/editor/PrintLayout.svelte';
+  import PhaseBar from '$lib/works/PhaseBar.svelte';
   import OnboardingTooltip from '$lib/components/OnboardingTooltip.svelte';
   import LookHint from '$lib/components/editor/LookHint.svelte';
   import { viewOnly, startEditorMode } from '$lib/stores/viewOnly';
@@ -311,6 +312,7 @@
             <div class="flex items-center justify-center h-full text-slate-400">{$t('shortcuts.loading3d')}</div>
           {/if}
         {/if}
+        {#if !$elevationWallId || mode === '3d'}<PhaseBar />{/if}
         <PropertiesTab />
         <LookHint />
       </div>

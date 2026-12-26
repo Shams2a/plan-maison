@@ -6,6 +6,7 @@ import { exportAsPNG, exportAsSVG, exportPDF } from '$lib/utils/export';
 import { exportDWG, exportDXF } from '$lib/utils/cadExport';
 import { interchangeFileName, projectToPreparedRoomPlan, sortedJson } from '$lib/utils/interchange';
 import { TransferLinkError, siblingImportUrl, type SiblingPlannerId } from '$lib/utils/transferLink';
+import { shownProject } from '$lib/works/shownFloor';
 import { planContentHidden } from '$lib/utils/exportVisibility';
 import { currentPlanExportVisibility } from './planVisibility';
 
@@ -23,7 +24,8 @@ function noticeHiddenContent(project: Project, title: TranslationKey): boolean {
 }
 
 /** Both PDF entry points use the same outcome reporting; the sheet's labels follow `language`. */
-export async function exportPDFWithFeedback(project: Project, language: Locale = 'en') {
+export async function exportPDFWithFeedback(source: Project, language: Locale = 'en') {
+  const project = shownProject(source);
   exportNotice.set(null);
   if (noticeHiddenContent(project, 'exportNotice.pdfTitle')) return;
   try {
@@ -38,7 +40,8 @@ export async function exportPDFWithFeedback(project: Project, language: Locale =
   }
 }
 
-export async function exportPNGWithFeedback(project: Project) {
+export async function exportPNGWithFeedback(source: Project) {
+  const project = shownProject(source);
   exportNotice.set(null);
   if (noticeHiddenContent(project, 'exportNotice.pngTitle')) return;
   try {
@@ -49,7 +52,8 @@ export async function exportPNGWithFeedback(project: Project) {
 }
 
 /** Like PNG and PDF, the vector and CAD exports explain an empty floor or a failure instead of doing nothing; labels follow `language`. */
-export function exportSVGWithFeedback(project: Project, language: Locale = 'en') {
+export function exportSVGWithFeedback(source: Project, language: Locale = 'en') {
+  const project = shownProject(source);
   exportNotice.set(null);
   if (noticeHiddenContent(project, 'exportNotice.svgTitle')) return;
   try {
@@ -60,7 +64,8 @@ export function exportSVGWithFeedback(project: Project, language: Locale = 'en')
 }
 
 /** CAD exports also say when the floor's only content is entourage they cannot draw, rather than asking for content. */
-export function exportDXFWithFeedback(project: Project, language: Locale = 'en') {
+export function exportDXFWithFeedback(source: Project, language: Locale = 'en') {
+  const project = shownProject(source);
   exportNotice.set(null);
   if (noticeHiddenContent(project, 'exportNotice.dxfTitle')) return;
   try {
@@ -72,7 +77,8 @@ export function exportDXFWithFeedback(project: Project, language: Locale = 'en')
 }
 
 /** There is no DWG writer: the DXF downloads and the notice says so instead of a blocking alert. */
-export function exportDWGWithFeedback(project: Project, language: Locale = 'en') {
+export function exportDWGWithFeedback(source: Project, language: Locale = 'en') {
+  const project = shownProject(source);
   exportNotice.set(null);
   if (noticeHiddenContent(project, 'exportNotice.dwgErrorTitle')) return;
   try {

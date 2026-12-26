@@ -1,18 +1,19 @@
 <script lang="ts">
   import { stairFloors } from '$lib/utils/stairFloors';
   import { t } from '$lib/i18n';
-  import { activeFloor, currentProject, detectedRoomsStore } from '$lib/stores/project';
+  import { currentProject, detectedRoomsStore } from '$lib/stores/project';
   import { openingOutlines } from '$lib/utils/stairOpenings';
   import { overlapping } from '$lib/utils/polygonCut';
   import { projectSettings, formatArea, formatLength } from '$lib/stores/settings';
   import type { Room, Wall, RoomCategory } from '$lib/models/types';
   import { resolveRoomGeometry } from '$lib/utils/roomDetection';
   import { statedRooms } from '$lib/utils/statedRoomArea';
+  import { shownFloor } from '$lib/works/shownFloor';
   import { roomHoles } from '$lib/utils/roomNesting';
   import { interiorRoomArea } from '$lib/utils/interiorArea';
 
   // Auto subscriptions end when the summary dialog closes.
-  let floor = $derived($activeFloor);
+  let floor = $derived($shownFloor);
   let detectedRooms = $derived($detectedRoomsStore);
   let settings = $derived($projectSettings);
   type SummaryCategory = RoomCategory | 'uncategorized';

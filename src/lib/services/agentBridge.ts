@@ -7,6 +7,7 @@ import { saveState } from '$lib/stores/saveStatus';
 import { localStore } from '$lib/services/datastore';
 import { openProject } from '$lib/services/projectOpening';
 import { applyAgentOps, leanProject, listElements, summarizeProject } from '$lib/utils/agentOps';
+import { listWorks, workQuantities } from '$lib/works/quantities';
 import { readProject } from '$lib/utils/projectValidation';
 
 export interface AgentRequest { requestId: string; kind: string; args: Record<string, any> }
@@ -37,6 +38,7 @@ export async function answerAgentRequest(req: Pick<AgentRequest, 'kind' | 'args'
     case 'status': return { projectId: project.id, name: project.name, saveState: get(saveState) };
     case 'summary': return summarizeProject(project);
     case 'get': return leanProject(project);
+    case 'works': return { items: listWorks(project), quantities: workQuantities(project) };
     case 'list': return listElements(project, req.args);
     case 'apply': {
       const description = typeof req.args.description === 'string' ? req.args.description.slice(0, 80) : 'Agent edit';
