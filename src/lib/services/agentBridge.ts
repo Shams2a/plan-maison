@@ -1,3 +1,4 @@
+import { pipeAlertList } from '$lib/works/pipes/pipeChecks';
 import { dev } from '$app/env';
 import { resolve } from '$app/paths';
 import { get } from 'svelte/store';
@@ -38,7 +39,7 @@ export async function answerAgentRequest(req: Pick<AgentRequest, 'kind' | 'args'
     case 'status': return { projectId: project.id, name: project.name, saveState: get(saveState) };
     case 'summary': return summarizeProject(project);
     case 'get': return leanProject(project);
-    case 'works': return { items: listWorks(project), quantities: workQuantities(project) };
+    case 'works': return { items: listWorks(project), quantities: workQuantities(project), pipeAlerts: pipeAlertList(project) };
     case 'view': return (await import('$lib/works/viewPlan')).drawPlanPicture(project, req.args.floorId, req.args.region);
     case 'list': return listElements(project, req.args);
     case 'apply': {

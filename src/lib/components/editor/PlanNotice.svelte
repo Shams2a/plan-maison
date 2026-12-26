@@ -3,10 +3,11 @@
   import { planNotice, dismissPlanNotice } from '$lib/stores/planNotice';
   import { projectSettings, formatLengthPrecise } from '$lib/stores/settings';
   import { undo } from '$lib/stores/project';
+  import { w } from '$lib/works/messages';
   import { setEditorMode } from '$lib/stores/viewOnly';
 
-  let text = $derived($planNotice ? $t($planNotice.message, $planNotice.distanceCm === undefined ? {}
-    : { distance: formatLengthPrecise($planNotice.distanceCm, $projectSettings.units) }) : '');
+  let text = $derived(!$planNotice ? '' : $planNotice.work ? $w($planNotice.work) : $t($planNotice.message, $planNotice.distanceCm === undefined ? {}
+    : { distance: formatLengthPrecise($planNotice.distanceCm, $projectSettings.units) }));
 </script>
 
 <!-- What a wall edit did (a room or several walls moved: how far, with Undo) or why it did nothing (a locked wall).

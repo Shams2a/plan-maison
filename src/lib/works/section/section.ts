@@ -235,6 +235,8 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
   const upright = (ring: Point[], bottom: number, top: number): Corner[] => ring.map(p => ({ ...at(p), top, bottom }));
 
   for (const { floor, elevation } of floorElevations(floors)) {
+    // A storey that is not there in this state of the house has no floor level to show.
+    if (![floor.walls, floor.stairs, floor.columns, floor.furniture, floor.pipes].some(items => items?.length)) continue;
     levels.add(elevation);
     const gap = below ? elevation - below.top : NaN;
     let slab = floor.slabThickness ?? DEFAULT_SLAB;

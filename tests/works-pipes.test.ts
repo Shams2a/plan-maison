@@ -63,6 +63,8 @@ describe('geometry', () => {
     const pipe = { id: 'a', ...cold };
     expect(pipeAt([pipe], { x: 200, y: 53 }, 4)?.id).toBe('a');
     expect(pipeAt([pipe], { x: 200, y: 60 }, 4)).toBeNull();
+    const riser: Pipe = { ...cold, id: 'r', points: [{ x: 50, y: 50, z: 0 }, { x: 50, y: 50, z: 250 }] };
+    expect(pipeAt([riser, pipe], { x: 52, y: 50 }, 4)?.id).toBe('r');
   });
 
   it('keeps an even slope when an end moves, and other heights as they are', () => {

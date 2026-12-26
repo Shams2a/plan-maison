@@ -26,9 +26,10 @@ import { doorJoin } from '$lib/utils/scanAlignment';
 import { nudgeFloor, type NudgeOutcome } from '$lib/utils/nudge';
 import { workPhase } from '$lib/works/phase';
 import { canJoin, floorAtPhase, type WorkStatus } from '$lib/works/status';
-import { recordAfterEdit } from '$lib/works/afterEdit';
+import { emptied, recordAfterEdit, recordFloors, standsBefore } from '$lib/works/afterEdit';
+import { followPipes } from '$lib/works/pipes/pipeFollow';
 import { isWallLocked, lockedWallIds, nextWallLock, outerWallLock, unlockedWallUpdates } from '$lib/utils/wallLock';
-import { noticeWallLocked, withdrawUndoNotice } from './planNotice';
+import { noticeWallLocked, showPlanNotice, withdrawUndoNotice } from './planNotice';
 import { announce, quietly } from './announce';
 import { viewOnly, refusedInLook } from './viewOnly';
 import { buildingIdForNewFloor, floorsOfBuilding, syncActiveBuilding } from '$lib/utils/buildings';
@@ -223,7 +224,7 @@ export function endUndoGroup(description?: string) {
     const project = get(currentProject);
     if (before !== null && project) {
       const from = JSON.parse(before) as Project;
-      recordAfterView(project, from);
+      if (followWorks(project, from)) currentProject.set({ ...project });
       settleProjectStacks(project, from);
     }
     // Drag frames bump updatedAt; only changed content earns an entry and discards Redo.
@@ -429,14 +430,21 @@ function settleFloorStacks(floor: Floor, before: FurnitureItem[]): boolean {
   return updates.size > 0;
 }
 
-/** In the After view an edit is part of the works: Before keeps the house as it was (src/lib/works/afterEdit.ts). */
-function recordAfterView(project: Project, before: Project) {
-  if (get(workPhase) !== 'after' || JSON.stringify(project.floors) === JSON.stringify(before.floors)) return;
+/**
+ * What an edit of the whole project brings with it; changes `project` in place and publishes nothing. Pipes go with the
+ * wall they run along and the fixture they serve (src/lib/works/pipes/pipeFollow.ts). In the After view the edit is part
+ * of the works: Before keeps the house as it was (src/lib/works/afterEdit.ts).
+ */
+function followWorks(project: Project, before: Project): boolean {
+  if (JSON.stringify(project.floors) === JSON.stringify(before.floors)) return false;
+  let changed = false;
   for (const floor of project.floors) {
-    const previous = before.floors.find(f => f.id === floor.id);
-    if (previous) recordAfterEdit(floor, previous);
+    const previous = floor.pipes?.length ? before.floors.find(f => f.id === floor.id) : undefined;
+    if (previous && followPipes(floor, previous)) changed = true;
   }
-  currentProject.set({ ...project });
+  if (get(workPhase) !== 'after') return changed;
+  recordFloors(project.floors, before.floors);
+  return true;
 }
 
 function settleProjectStacks(project: Project, before: Project) {
@@ -458,9 +466,12 @@ function mutate(fn: (floor: Floor) => void, description?: string, coalesceKey?: 
   // Inside an undo group the group's end settles stacks once, against the state it began from.
   const furnitureBefore = undoGroupDepth === 0 ? placementCopy(floor.furniture) : null;
   fn(floor);
-  // Inside an undo group the group's end records the works once, too.
-  if (undoGroupDepth === 0 && get(workPhase) === 'after' && JSON.stringify(p) !== before) {
-    recordAfterEdit(floor, (JSON.parse(before) as Project).floors.find(f => f.id === floor.id)!);
+  // Inside an undo group the group's end moves the pipes and records the works once, too.
+  const after = get(workPhase) === 'after';
+  if (undoGroupDepth === 0 && (after || floor.pipes?.length) && JSON.stringify(p) !== before) {
+    const previous = (JSON.parse(before) as Project).floors.find(f => f.id === floor.id)!;
+    followPipes(floor, previous);
+    if (after) recordAfterEdit(floor, previous);
   }
   if (furnitureBefore) settleFloorStacks(floor, furnitureBefore);
   if (JSON.stringify(p) === before) return;
@@ -1158,7 +1169,7 @@ export function applyExternalProject(next: Project, description = 'Agent edit'):
   const valid = readProject(next);
   if (valid.floors.some(f => f.id === current.activeFloorId)) valid.activeFloorId = current.activeFloorId;
   if (JSON.stringify({ ...valid, updatedAt: current.updatedAt }) === JSON.stringify(current)) return false;
-  recordAfterView(valid, current);
+  followWorks(valid, current);
   snapshot(description);
   resetCoalescing();
   valid.updatedAt = new Date();
@@ -1246,10 +1257,14 @@ export function addFloor(name?: string, seed: FloorSeed = 'outer', position: Flo
       // Walls only — doors and windows belong to the storey they were placed
       // on (a front door does not repeat upstairs) and carry wall ids that no
       // longer resolve once the walls are re-issued.
-      const source = seed === 'outer' ? getOuterWalls(cur.walls) : cur.walls;
+      // A storey added in After stands on the finished house and is wholly part of the works; one added in Before or
+      // Works was always there, on the house as it was.
+      const after = get(workPhase) === 'after', walls = floorAtPhase(cur, after ? 'after' : 'before').walls;
+      const source = seed === 'outer' ? getOuterWalls(walls) : walls;
       // Copies start unlocked, as duplicated and pasted walls do.
       floor.walls = source.map(({ locked: _locked, ...w }) => ({ ...w, id: uid(), start: { ...w.start }, end: { ...w.end },
         ...(w.curvePoint ? { curvePoint: { ...w.curvePoint } } : {}) }));
+      if (after) recordAfterEdit(floor, emptied(floor));
     }
   }
   clearFloorContext();
@@ -1280,6 +1295,15 @@ export function removeFloor(id: string) {
   // A building keeps at least one floor: without one it could not be shown or switched to.
   const stack = floorsOfBuilding(p, id).filter(f => f.id !== id);
   if (!stack.length) return;
+  // In After, a storey that stands today is demolished: Before keeps it, so it stays in the list.
+  const floor = p.floors.find(f => f.id === id)!;
+  if (get(workPhase) === 'after' && standsBefore(floor)) {
+    if (p.activeFloorId === id) clearFloorContext();
+    const steps = undoStack.length;
+    mutate((f) => { Object.assign(f, emptied(f)); }, 'Removed floor', undefined, id);
+    showPlanNotice({ work: 'floorDemolished', tone: 'done', undo: undoStack.length > steps });
+    return;
+  }
   snapshot('Removed floor');
   if (p.activeFloorId === id) clearFloorContext();
   p.floors = p.floors.filter(f => f.id !== id);

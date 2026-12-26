@@ -40,6 +40,26 @@ export function recordAfterEdit(floor: Floor, previous: Floor): void {
   for (const key of LOOSE) recordLoose(floor, previous, key, leftId);
 }
 
+/** The floor without anything built or placed on it: what stood there before the storey was added. */
+export const emptied = (floor: Floor): Floor => ({ ...floor, walls: [], doors: [], windows: [], furniture: [], stairs: [], columns: [], pipes: [] });
+
+/** Whether Before has anything on this floor: a storey the works add has nothing there. */
+export const standsBefore = (floor: Floor) => [...floor.walls, ...openingsOf(floor), ...LOOSE.flatMap(key => (floor[key] ?? []) as Item[])].some(item => item.work !== 'new');
+
+/**
+ * The storeys, after an edit of the whole project: one that came is to be built, and one that went stays, to be
+ * demolished, unless it was only to be built itself.
+ */
+export function recordFloors(floors: Floor[], previous: readonly Floor[]): void {
+  for (const floor of floors) recordAfterEdit(floor, previous.find(item => item.id === floor.id) ?? emptied(floor));
+  previous.forEach((before, index) => {
+    if (floors.some(floor => floor.id === before.id) || !standsBefore(before)) return;
+    const floor = emptied(structuredClone(before));
+    recordAfterEdit(floor, before);
+    floors.splice(index, 0, floor);
+  });
+}
+
 function recordWalls(floor: Floor, previous: Floor, leftId: (id: string) => string): Set<string> {
   const old = new Map(previous.walls.map(wall => [wall.id, wall])), touched = new Set<string>();
   const now = new Map(floor.walls.map(wall => [wall.id, wall]));

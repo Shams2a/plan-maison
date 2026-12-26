@@ -55,6 +55,8 @@ La barre en haut du plan, en 2D comme en 3D, change d'état :
 
 On peut aussi sélectionner un mur, une porte, une fenêtre, un escalier ou un poteau et choisir son statut dans les propriétés. Pour ne démolir qu'une partie d'un mur, le couper d'abord en deux.
 
+Un niveau ajouté dans « Après » compte entièrement comme des travaux : il n'apparaît pas dans « Avant » et ses murs sont dans les quantités. Un niveau existant supprimé dans « Après » est à démolir : il reste dans la liste, vide, parce qu'il existe dans « Avant ».
+
 **Quantités** donne les longueurs, surfaces et volumes. Les exports PNG, SVG, PDF, DXF et l'impression suivent l'état affiché.
 
 Limites :
@@ -71,7 +73,10 @@ Limites :
 
 - Cliquer au départ, à chaque coude, puis double-cliquer pour terminer. Entrée ou Échap terminent aussi, Retour arrière enlève le dernier coude.
 - Le tracé longe les murs et accroche les éviers, la douche, les symboles de plomberie et les tuyaux du même type.
-- **Vertical** place en un clic une colonne du sol au plafond. Elle apparaît comme un rond sur le plan.
+- **Vertical** place en un clic une colonne du sol jusqu'au niveau du dessus, à travers le plancher, ou jusqu'au plafond s'il n'y a rien au-dessus. Elle apparaît comme un rond sur le plan, et en pointillés au niveau du dessus pour continuer le tracé. Si le niveau du dessus est ajouté après, sélectionner la colonne et cliquer **Prolonger jusqu'à l'étage du dessus**.
+- Une évacuation tracée à plat reçoit une pente de 2 cm par mètre. La pente se change dans ses propriétés.
+- Déplacer un mur, un évier ou une douche emmène les tuyaux qui le longent ou s'y raccordent. Dans « Après », l'ancien tracé est à déposer et le nouveau à poser.
+- Un triangle orange signale un tuyau devant une porte ou une fenêtre, et une évacuation qui descend de moins de 1 cm par mètre ou qui remonte. La liste est dans **Quantités**.
 - Sélectionner un tuyau pour déplacer ses coudes, changer son diamètre, ses hauteurs ou son statut de travaux.
 - Le bouton **Plomberie**, en haut du plan, masque ou affiche les tuyaux, en 2D, en 3D et dans les exports.
 - **Quantités** donne les mètres à poser, à déposer et en place, par diamètre, parties verticales comprises.

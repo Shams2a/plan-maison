@@ -1,10 +1,12 @@
 <script lang="ts">
   import { locale } from '$lib/i18n';
   import type { Project } from '$lib/models/types';
+  import { selectedElementId, setActiveFloor } from '$lib/stores/project';
   import { formatArea, formatLength, projectSettings } from '$lib/stores/settings';
   import { hasWorks } from './status';
   import { workQuantities, type WorkTotals } from './quantities';
   import { w } from './messages';
+  import { pipeAlertList } from './pipes/pipeChecks';
 
   let { project, onClose }: { project: Project; onClose: () => void } = $props();
   let floorId = $state('');
@@ -12,6 +14,7 @@
 
   const result = $derived(workQuantities(project));
   const shown = $derived<WorkTotals>(result.floors.find(floor => floor.floorId === floorId) ?? result.totals);
+  const alerts = $derived(pipeAlertList(project).filter(alert => !floorId || alert.floorId === floorId));
   const units = $derived($projectSettings.units);
   const area = (value: number | null) => value === null ? $w('unknown') : formatArea(value, units);
   const volume = (value: number) => `${value.toFixed(1)} m³`;
@@ -33,6 +36,8 @@
     // The house formats use a point; French writes a comma.
     return $locale === 'fr' ? list.map(([name, value]): [string, string] => [name, value.replace(/(\d)\.(\d)/g, '$1,$2')]) : list;
   });
+
+  function show(alert: { floorId: string; pipeId: string }) { setActiveFloor(alert.floorId); selectedElementId.set(alert.pipeId); }
 
   async function copy() {
     const text = [[$w('item'), $w('quantity')], ...rows].map(row => row.join('\t')).join('\n');
@@ -57,6 +62,14 @@
       <div class="flex justify-between gap-3 border-t border-gray-100 py-1.5"><dt>{name}</dt><dd class="m-0 whitespace-nowrap font-semibold tabular-nums">{value}</dd></div>
     {/each}
   </dl>
+  {#if alerts.length}
+    <div data-pipe-alerts class="mt-2 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-amber-900">
+      <p class="m-0 font-semibold">{$w('alerts')}</p>
+      <ul class="m-0 list-none p-0">
+        {#each alerts as alert, i (i)}<li><button type="button" class="py-0.5 text-left underline" onclick={() => show(alert)}>{$w('pipe')}, {$w(alert.fluid)} : {$w(`short_${alert.kind}`)}{result.floors.length > 1 && !floorId ? ` (${alert.floor})` : ''}</button></li>{/each}
+      </ul>
+    </div>
+  {/if}
   <p class="my-2 text-gray-500">{$w('note')}</p>
   <button type="button" class="rounded border border-gray-200 px-2 py-1 hover:bg-gray-50" onclick={copy}>{$w('copy')}</button>
   <span role="status" class="ml-2">{copied ? $w(copied) : ''}</span>

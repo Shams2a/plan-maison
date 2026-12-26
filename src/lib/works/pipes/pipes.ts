@@ -14,7 +14,7 @@ export const PIPE_DEFAULTS: Record<PipeFluid, { diameter: number; z: number }> =
 /** Distance from the wall face in cm, one lane per fluid, so pipes along one wall stay apart. */
 const LANE: Record<PipeFluid, number> = { cold: 4, hot: 9, waste: 16 };
 /** Objects a pipe is usually drawn to: it catches their centre. */
-const FIXTURES = new Set(['sink_k', 'sink_b', 'dishwasher', 'toilet', 'bathtub', 'shower', 'washer_dryer',
+export const FIXTURES: ReadonlySet<string> = new Set(['sink_k', 'sink_b', 'dishwasher', 'toilet', 'bathtub', 'shower', 'washer_dryer',
   'sym_water_supply', 'sym_drain', 'sym_water_heater', 'sym_washer_hookup']);
 
 /** Developed length in cm, vertical parts included. */
@@ -24,20 +24,19 @@ export function pipeLength(pipe: Pick<Pipe, 'points'>): number {
 const samePlace = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < 0.01;
 export const isRiser = (pipe: Pick<Pipe, 'points'>) => pipe.points.every(p => samePlace(p, pipe.points[0]));
 
-/** Highest wall of the floor: how far a vertical pipe goes up. */
-export const riserHeight = (floor: Floor) => Math.max(0, ...floor.walls.map(wall => Math.max(wall.height, wall.startHeight ?? 0, wall.endHeight ?? 0))) || 250;
-
 /** Closest place on the segment a-b in plan; `t` runs from 0 to 1. */
-function onSegment(p: Point, a: Point, b: Point) {
+export function onSegment(p: Point, a: Point, b: Point) {
   const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
   const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
   const x = a.x + dx * t, y = a.y + dy * t;
   return { x, y, t, distance: Math.hypot(p.x - x, p.y - y) };
 }
 
-/** The pipe under a point of the plan: the closest, and of equals the one drawn last. */
+/** The pipe under a point of the plan: a vertical one, which is a mere ring at the end of others, then the closest, and of equals the one drawn last. */
 export function pipeAt(pipes: readonly Pipe[], p: Point, tolerance: number): Pipe | null {
   let best: Pipe | null = null, distance = Infinity;
+  const riser = pipes.findLast(pipe => isRiser(pipe) && Math.hypot(pipe.points[0].x - p.x, pipe.points[0].y - p.y) <= tolerance + pipe.diameter / 20);
+  if (riser) return riser;
   for (const pipe of pipes) for (let i = 1; i < pipe.points.length; i++) {
     const d = onSegment(p, pipe.points[i - 1], pipe.points[i]).distance;
     if (d <= tolerance + pipe.diameter / 20 && d <= distance) { best = pipe; distance = d; }
@@ -91,8 +90,10 @@ function besideWalls(walls: readonly Wall[], p: Point, lane: number, reach: numb
   return at;
 }
 
-/** Where a click lands: on a pipe of the same fluid, a fixture, beside a wall; null in the open. `reach` is in cm. */
-export function snapPipe(floor: Floor, p: Point, fluid: PipeFluid, z: number, reach: number, previous?: Point, exceptId?: string): PipePoint | null {
+/** Where a click lands: on a pipe of the same fluid, here or `arriving` from the storey below, a fixture, beside a wall; null in the open. `reach` is in cm. */
+export function snapPipe(floor: Floor, p: Point, fluid: PipeFluid, z: number, reach: number, previous?: Point, exceptId?: string, arriving: readonly { fluid: PipeFluid; at: PipePoint }[] = []): PipePoint | null {
+  const riser = arriving.filter(item => item.fluid === fluid && Math.hypot(item.at.x - p.x, item.at.y - p.y) <= reach)[0];
+  if (riser) return { x: riser.at.x, y: riser.at.y, z };
   const joined = joinPipe((floor.pipes ?? []).filter(pipe => pipe.fluid === fluid && pipe.id !== exceptId && pipe.work !== 'demolish'), p, z, reach);
   if (joined) return joined;
   const fixture = floor.furniture.filter(item => FIXTURES.has(item.catalogId))
@@ -119,15 +120,27 @@ export function fixtureBend(floor: Floor, from: PipePoint, to: PipePoint): PipeP
   return { x: round(fixture.x + n.x * away), y: round(fixture.y + n.y * away), z: from.z };
 }
 
+/** Share of the way from start to end at each point, measured on the plan. */
+function shares(points: readonly PipePoint[]): number[] {
+  const last = points.length - 1, run = [0];
+  for (let i = 1; i <= last; i++) run.push(run[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+  return run.map((value, i) => run[last] ? value / run[last] : i / last);
+}
+/** Whether the height changes evenly from one end to the other; a level pipe does. */
+export function slopesEvenly(points: readonly PipePoint[]): boolean {
+  const share = shares(points), first = points[0].z, rise = points.at(-1)!.z - first;
+  return points.every((p, i) => Math.abs(p.z - (first + rise * share[i])) < 0.1);
+}
+/** The same way on the plan, at these heights at its ends and evenly between them. */
+export function evenSlope(points: readonly PipePoint[], from: number, to: number): PipePoint[] {
+  const share = shares(points), last = points.length - 1;
+  return points.map((p, i) => ({ ...p, z: i === 0 ? from : i === last ? to : Math.round((from + (to - from) * share[i]) * 100) / 100 }));
+}
 /** Set the height of one end. A pipe that slopes evenly keeps doing so; any other keeps its inner heights. */
 export function withEndHeight(points: readonly PipePoint[], end: 'start' | 'end', z: number): PipePoint[] {
-  const next = points.map(p => ({ ...p })), last = next.length - 1, run = [0];
-  for (let i = 1; i <= last; i++) run.push(run[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
-  const total = run[last], share = (i: number) => total ? run[i] / total : i / last;
-  const even = points.every((p, i) => Math.abs(p.z - (points[0].z + (points[last].z - points[0].z) * share(i))) < 0.1);
-  next[end === 'start' ? 0 : last].z = z;
-  if (even) for (let i = 1; i < last; i++) next[i].z = Math.round((next[0].z + (next[last].z - next[0].z) * share(i)) * 100) / 100;
-  return next;
+  const last = points.length - 1;
+  if (slopesEvenly(points)) return evenSlope(points, end === 'start' ? z : points[0].z, end === 'end' ? z : points[last].z);
+  return points.map((p, i) => ({ ...p, ...i === (end === 'start' ? 0 : last) && { z } }));
 }
 
 export interface PipeQuantity { fluid: PipeFluid; diameter: number; work: WorkStatus | 'existing'; length: number }

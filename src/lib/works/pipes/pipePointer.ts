@@ -1,10 +1,14 @@
 import { get } from 'svelte/store';
 import type { PipePoint, Point } from '$lib/models/types';
-import { addPipe, beginUndoGroup, endUndoGroup, selectedElementId, selectedElementIds, selectedRoomId, updatePipe } from '$lib/stores/project';
+import { addPipe, beginUndoGroup, endUndoGroup, currentProject, selectedElementId, selectedElementIds, selectedRoomId, updatePipe } from '$lib/stores/project';
 import type { Editor2D } from '$lib/utils/editor2d/context';
 import { angleSnap } from '$lib/utils/editor2d/snapping';
-import { fixtureBend, pipeAt, riserHeight, snapPipe } from './pipes';
-import { nextPipe, pipeDraft, pipeOptions } from './pipeTool';
+import { workPhase } from '../phase';
+import { floorAtPhase } from '../status';
+import { drainSlope, slopeDrain } from './pipeChecks';
+import { fixtureBend, pipeAt, snapPipe } from './pipes';
+import { riserHeight } from './pipeStoreys';
+import { arrivingPipes, nextPipe, pipeDraft, pipeOptions } from './pipeTool';
 
 const SNAP_PX = 14, HIT_PX = 5, HANDLE_PX = 9;
 const place = (point: Point) => ({ x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 });
@@ -15,7 +19,7 @@ export const draftPoints = (ed: Editor2D): PipePoint[] => { const draft = get(pi
 /** Where the next click lands. */
 export function pipeTarget(ed: Editor2D, p: Point): PipePoint {
   const { fluid, z: usual } = nextPipe(), previous = draftPoints(ed).at(-1), z = previous?.z ?? usual;
-  const caught = ed.currentFloor && ed.currentSnapEnabled ? snapPipe(ed.currentFloor, p, fluid, z, SNAP_PX / ed.zoom, previous) : null;
+  const caught = ed.currentFloor && ed.currentSnapEnabled ? snapPipe(ed.currentFloor, p, fluid, z, SNAP_PX / ed.zoom, previous, undefined, get(arrivingPipes)) : null;
   if (caught) return { ...place(caught), z: caught.z };
   const free = { x: ed.snap(p.x), y: ed.snap(p.y) };
   return { ...place(previous ? angleSnap(ed, previous, free) : free), z };
@@ -36,7 +40,7 @@ export function pressPipeTool(ed: Editor2D, p: Point, last: boolean): void {
   const step = pipeStep(ed, p), target = step.at(-1)!, { fluid, diameter } = nextPipe();
   ed.initialFitDone = true; // a first element must not move the view under the pointer
   if (get(pipeOptions).vertical) {
-    addPipe({ fluid, diameter, points: [{ ...target, z: 0 }, { ...target, z: riserHeight(floor) }] });
+    addPipe({ fluid, diameter, points: [{ ...target, z: 0 }, { ...target, z: riserHeight(get(currentProject)!, floor.id, get(workPhase)) }] });
     return;
   }
   const points = draftPoints(ed), previous = points.at(-1);
@@ -44,11 +48,14 @@ export function pressPipeTool(ed: Editor2D, p: Point, last: boolean): void {
   pipeDraft.set({ floorId: floor.id, points: [...points, ...step] });
 }
 
-/** Keep what is drawn; one point alone is not a pipe. */
+/** Keep what is drawn; one point alone is not a pipe. A drain drawn level gets the usual slope. */
 export function finishPipe(): void {
   const draft = get(pipeDraft);
   pipeDraft.set(null);
-  if (draft && draft.points.length > 1) { const { fluid, diameter } = nextPipe(); addPipe({ fluid, diameter, points: draft.points }, draft.floorId); }
+  if (!draft || draft.points.length < 2) return;
+  const { fluid, diameter } = nextPipe(), floor = get(currentProject)?.floors.find(item => item.id === draft.floorId), pipe = { fluid, diameter, points: draft.points };
+  if (fluid === 'waste' && floor && drainSlope(pipe) === 0) pipe.points = slopeDrain(floorAtPhase(floor, get(workPhase) === 'before' ? 'before' : 'after'), { id: '', ...pipe });
+  addPipe(pipe, draft.floorId);
 }
 
 /** Keys while a pipe is being drawn. True when the key was used. */
@@ -89,7 +96,7 @@ export function pressPipe(ed: Editor2D, e: MouseEvent, p: Point): boolean {
     let points: PipePoint[];
     if (corner >= 0) {
       const wanted = { x: grabbed.x + dx, y: grabbed.y + dy };
-      const to = place((ed.currentSnapEnabled && snapPipe(floor, wanted, pipe.fluid, grabbed.z, SNAP_PX / ed.zoom, undefined, pipe.id)) || { x: ed.snap(wanted.x), y: ed.snap(wanted.y) });
+      const to = place((ed.currentSnapEnabled && snapPipe(floor, wanted, pipe.fluid, grabbed.z, SNAP_PX / ed.zoom, undefined, pipe.id, get(arrivingPipes))) || { x: ed.snap(wanted.x), y: ed.snap(wanted.y) });
       points = start.map(point => together(point) ? { ...point, ...to } : point);
     } else points = start.map(point => ({ ...point, ...place({ x: point.x + dx, y: point.y + dy }) }));
     updatePipe(pipe.id, { points }); ed.markDirty();
