@@ -8,9 +8,17 @@ for (const width of [1440, 390]) test(`Portuguese canvas hints guide drawing and
   });
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/editor');
+  // An empty plan offers the ways to begin; the hint in words stays for a plan that is only looked at.
+  const start = page.locator('[data-start-panel]'), look = page.getByRole('switch', { name: 'Ver: somente visualização', exact: true });
+  await expect(start).toBeVisible();
+  await look.click();
+  await expect(start).toHaveCount(0);
   const hint = page.getByText('Comece a criar sua planta baixa', { exact: true });
   await expect(hint).toBeVisible();
   await expect(page.getByText(/Desenhe paredes com W ou arraste itens da barra lateral/)).toBeVisible();
+  await look.click();
+  await expect(hint).toHaveCount(0);
+  await expect(start).toBeVisible();
   if (width < 768) {
     await page.getByRole('button', { name: 'Mais ações', exact: true }).click();
     await page.getByRole('button', { name: 'Vista de elevação', exact: true }).click();
@@ -35,7 +43,7 @@ for (const width of [1440, 390]) test(`Portuguese canvas hints guide drawing and
   await page.mouse.click(box.x + box.width * .3, box.y + box.height * .3);
   await page.mouse.click(box.x + box.width * .65, box.y + box.height * .3);
   await page.keyboard.press('Escape');
-  await expect(hint).toHaveCount(0);
+  await expect(start).toHaveCount(0);
   await page.getByRole('button', { name: 'Arquivo', exact: true }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar JSON', exact: true }).click();

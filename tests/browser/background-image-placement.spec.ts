@@ -23,10 +23,12 @@ async function importImage(page: Page) {
   });
   await page.goto('/editor');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: /Import Image/ }).click();
+  await page.getByRole('button', { name: /Import a plan PDF or image/ }).click();
   await (await chooser).setFiles({ name: 'plan.png', mimeType: 'image/png', buffer: await readFile('tests/fixtures/underlay-orientation.png') });
   const panel = page.locator('[data-plan-properties]');
   await expect(panel.getByRole('heading', { name: /Background Image/ })).toBeVisible();
+  // A sheet just imported asks for a known distance first; these tests place it by hand.
+  await page.locator('[data-scale-question]').getByRole('button', { name: 'Later', exact: true }).click();
   // The view is fitted to the image a frame after it loads; then use one screen pixel per cm.
   const zoom = page.getByRole('button', { name: 'Zoom to 100%', exact: true });
   await expect(zoom).not.toHaveText('100%');

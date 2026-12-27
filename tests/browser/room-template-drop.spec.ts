@@ -18,7 +18,15 @@ test('dragging a furnished room template places walls and furniture in one undo'
   const template = page.getByRole('button', { name: /Quarto 5 itens$/ });
   const canvas = page.getByLabel(/^(?:Floor plan editor canvas|Área de edição da planta baixa)$/, { exact: true });
   const bounds = (await canvas.boundingBox())!;
-  await template.dragTo(canvas, { targetPosition: { x: bounds.width / 2 + 100, y: bounds.height / 2 + 50 } });
+  // By hand: dragTo wants the plan clear before the drag begins, and the ways to begin lie over it until then.
+  await expect(page.locator('[data-start-panel]')).toBeVisible();
+  const from = (await template.boundingBox())!, to = { x: bounds.x + bounds.width / 2 + 100, y: bounds.y + bounds.height / 2 + 50 };
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x - 20, to.y - 20, { steps: 8 });
+  await expect(page.locator('[data-start-panel]')).toHaveCount(0);
+  await page.mouse.move(to.x, to.y, { steps: 3 });
+  await page.mouse.up();
   const placed = await exported();
   expect(placed[0].walls).toHaveLength(4);
   expect(placed[0].furniture.map((item: any) => item.catalogId)).toEqual(['bed_queen', 'nightstand', 'nightstand', 'dresser', 'wardrobe']);

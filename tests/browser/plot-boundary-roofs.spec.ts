@@ -254,7 +254,7 @@ test('the plot boundary is drawn under the plan on every floor, and its "Also sh
   expect(errors).toEqual([]);
 });
 
-test('the 3D view of all floors shows the three roofs; the Roofs button hides them; one floor alone has none', async ({ page }) => {
+test('the 3D view of all floors shows the three roofs; the Roofs button hides them; one floor alone shows its own', async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -265,17 +265,6 @@ test('the 3D view of all floors shows the three roofs; the Roofs button hides th
   const roofsButton = viewer(page).getByRole('button', { name: 'Roofs', exact: true });
   const stack = (name: 'Show All Floors Stacked' | 'Active Floor Only') => viewer(page).getByRole('button', { name, exact: true });
 
-  // The house's floor alone: walls and floor, no roof over the rooms and no Roofs button.
-  await expect(roofsButton).toHaveCount(0);
-  let found = await scene(page);
-  expect(found.scope).toBe('active-floor');
-  expect(roofsIn(found)).toEqual([]);
-
-  // All floors: a roof on each of the three buildings, where its values put it.
-  await stack('Show All Floors Stacked').click();
-  await expect(roofsButton).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => roofsIn(found = await scene(page)).length).toBe(3);
-  expect(found.scope).toBe('stacked-floors');
   const wanted = [
     // House: walls 30 thick round 4–14 m by 4–12 m, overhang 40; a gable at 35° along x: the ridge tan 35° × 4.55 m above the eaves.
     [3.45, 14.55, 2.5, 2.5 + tan(35) * 4.55, 3.45, 12.55],
@@ -284,6 +273,22 @@ test('the 3D view of all floors shows the three roofs; the Roofs button hides th
     // Garage: walls 24 thick round 17–23 m by 5–11 m, overhang 20; a flat slab 20 cm thick.
     [16.68, 23.32, 2.5, 2.7, 4.68, 11.32],
   ];
+
+  // The house's floor alone: its own roof and no other, and the Roofs button takes it off to show the rooms.
+  await expect(roofsButton).toHaveAttribute('aria-pressed', 'true');
+  let found = await scene(page);
+  expect(found.scope).toBe('active-floor');
+  expect(sameExtents(roofsIn(found), [wanted[0]]), JSON.stringify(roofsIn(found))).toBe(true);
+  await roofsButton.click();
+  await expect.poll(async () => roofsIn(await scene(page)).length).toBe(0);
+  await roofsButton.click();
+  await expect.poll(async () => roofsIn(await scene(page)).length).toBe(1);
+
+  // All floors: a roof on each of the three buildings, where its values put it.
+  await stack('Show All Floors Stacked').click();
+  await expect(roofsButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => roofsIn(found = await scene(page)).length).toBe(3);
+  expect(found.scope).toBe('stacked-floors');
   expect(sameExtents(roofsIn(found), wanted), JSON.stringify(roofsIn(found))).toBe(true);
   const withRoofs = await picture(page);
 
@@ -317,10 +322,10 @@ test('the 3D view of all floors shows the three roofs; the Roofs button hides th
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // The button belongs to the view of all floors.
+  // Back to one floor, now the garage's: only the roof of the garage.
   await stack('Active Floor Only').click();
-  await expect(roofsButton).toHaveCount(0);
-  expect(roofsIn(await scene(page))).toEqual([]);
+  await expect(roofsButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => sameExtents(roofsIn(await scene(page)), [wanted[2]])).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -339,7 +344,7 @@ test('a click in 3D passes through a roof to the furniture under it', async ({ p
   const heading = page.getByRole('heading', { name: /Coffee Table Properties/ });
   const moveHandle = page.getByRole('button', { name: 'Move across the floor', exact: true });
 
-  // The floor alone has no roof: Top-Down View puts the table at the middle of the picture, and a click selects it.
+  // Top-Down View puts the table at the middle of the picture, and a click selects it.
   await viewer(page).getByRole('button', { name: 'Edit Mode', exact: true }).click();
   await viewer(page).getByRole('button', { name: 'Top-Down View', exact: true }).click();
   await canvas.click();
