@@ -1,5 +1,6 @@
 // The plot in the 3D view of all floors: the simple roof a floor may have and the plot boundary on the
 // ground (issue #176). Both are read from the project file and shown only; nothing here can be selected.
+import { trimWalls } from '$lib/works/roof/roofTrim';
 import * as THREE from 'three';
 import { get } from 'svelte/store';
 import type { Floor, Point, Project } from '$lib/models/types';
@@ -81,10 +82,13 @@ export function buildRoofs(root: THREE.Group, entries: readonly { floor: Floor; 
   for (const roof of shown) {
     if (roof.work === 'demolish' && coming) continue;
     add(shellFaces(roof), ROOF_COLOR, roof.work);
-    for (const { wall, ring, bottom } of roof.walls) {
+    const risen = root.children.length;
+    for (const { wall, ring, bottom, band } of roof.walls) {
       const low = ring.map((p, i) => ({ x: p.x, y: p.y, z: i === 0 || i === 3 ? bottom[0] : bottom[1] })), high = ring.map(p => ({ x: p.x, y: p.y, z: p.top }));
-      add([...ring.map((_, i) => { const next = (i + 1) % 4; return [low[i], low[next], high[next], high[i]]; }), high], wall.exteriorColor || (wall.color && !PLAN_COLORS.includes(wall.color.toLowerCase()) ? wall.color : RISEN_WALL_COLOR), roof.work ?? wall.work);
+      add([...ring.map((_, i) => { const next = (i + 1) % 4; return [low[i], low[next], high[next], high[i]]; }), high], wall.exteriorColor || (wall.color && !PLAN_COLORS.includes(wall.color.toLowerCase()) ? wall.color : RISEN_WALL_COLOR), band ? wall.work : roof.work ?? wall.work);
     }
+    for (const mesh of root.children.slice(risen)) mesh.userData.renderMaterial = 'wall';
+    trimWalls(root, roof.pieces, yOffset);
   }
 }
 

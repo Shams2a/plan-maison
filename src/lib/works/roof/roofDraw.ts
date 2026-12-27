@@ -4,7 +4,7 @@ import { beginUndoGroup, endUndoGroup } from '$lib/stores/project';
 import type { Editor2D } from '$lib/utils/editor2d/context';
 import { w } from '../messages';
 import { roofShell } from './planRoof';
-import { chosenRoof, roofDraft, roofOpen, setRoofPlan } from './roofTool';
+import { chosenRoof, roofDraft, roofOpen, setRoofEdges, setRoofPlan } from './roofTool';
 
 /** The roof being set, on the plan: its edges by what stands there, its ridge, its hips and its valleys. */
 const EDGE_COLOR: Record<RoofEdge, string> = { eave: '#2563eb', gable: '#c2410c', wall: '#475569' };
@@ -90,7 +90,7 @@ export function pressRoofEdge(ed: Editor2D, e: MouseEvent, p: Point): boolean {
   const end = () => {
     window.removeEventListener('mousemove', move, true); window.removeEventListener('mouseup', end, true); window.removeEventListener('blur', end);
     if (moving) endUndoGroup('Changed roof');
-    else setRoofPlan(item, { edges: roof.edges.map((edge, i) => i === index ? NEXT[edge] : edge) });
+    else setRoofEdges(item, roof.edges.map((edge, i) => i === index ? NEXT[edge] : edge));
     ed.markDirty();
   };
   window.addEventListener('mousemove', move, true); window.addEventListener('mouseup', end, true); window.addEventListener('blur', end);

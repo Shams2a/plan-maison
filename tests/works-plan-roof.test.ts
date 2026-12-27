@@ -12,8 +12,9 @@ import { floorAtPhase, hasWorks } from '$lib/works/status';
 import { houseRoofs, legacyIn, openZones, shownRoofs } from '$lib/works/roof/houseRoofs';
 import { heightOn, pitchForRidge, ridgeHeight, roofShell, shellArea } from '$lib/works/roof/planRoof';
 import { roofZones, wholeHouse } from '$lib/works/roof/roofOutline';
-import { legacyRoof, newRoof, presetOf, ROOF_PRESETS, turnRoof, withPreset } from '$lib/works/roof/roofShapes';
-import { chosenRoof, openRoof, anotherRoof, roofList } from '$lib/works/roof/roofTool';
+import { legacyRoof, lowHeights, moveLow, newRoof, presetOf, ROOF_PRESETS, turnRoof, withPreset } from '$lib/works/roof/roofShapes';
+import { belowRoof } from '$lib/works/roof/roofTrim';
+import { anotherRoof, chosenRoof, coverHouse, openRoof, roofList, uncovered } from '$lib/works/roof/roofTool';
 
 const P = (list: number[][]): Point[] => list.map(([x, y]) => ({ x, y }));
 const BOX = P([[0, 0], [800, 0], [800, 500], [0, 500]]);
@@ -89,17 +90,50 @@ describe('a house', () => {
     addFloor(undefined, 'empty'); walls(P([[0, 0], [400, 0], [400, 500], [0, 500]]));
     const zones = openZones(project(), 'before');
     expect(zones.map(zone => [zone.floor.id === floor(1).id, zone.points.length, zone.walls.filter(Boolean).length])).toEqual([[false, 4, 1], [true, 4, 0]]);
-    openRoof(); expect(presetOf(get(chosenRoof)!.roof)).toBe('shed');
+    openRoof(); const { roof: one } = get(chosenRoof)!;
+    expect(get(roofList)).toHaveLength(1); expect(presetOf(one)).toBe('gable'); expect(openZones(project(), 'before')).toEqual([]);
+    // It stands on the walls of the mezzanine storey on one side and on those below on the other, and clears both.
+    const base = 300, tall = floor(1).walls[0].height, low = floor(0).walls[0].height;
+    expect(lowHeights(one)).toEqual([tall, low - base]); expect(roofShell(one).under({ x: 400, y: 250 })!).toBeGreaterThan(tall);
+    // Four slopes cannot clear the mezzanine: a roof for each part, the lower one against the higher part.
+    coverHouse('hip'); expect(get(roofList).map(({ roof: item }) => presetOf(item))).toEqual(['hip', 'shed']); expect(get(uncovered)).toBe(false);
+    undo(); expect(get(roofList)).toHaveLength(1);
+    coverHouse('hip'); removeRoof(floor(0).id, floor(0).roofs![0].id); expect(get(uncovered)).toBe(true);
     anotherRoof(); expect(get(roofList)).toHaveLength(2); expect(openZones(project(), 'before')).toEqual([]);
-    const levels = project().floors.map((item, i) => ({ floor: item, elevation: i * 280 }));
+    const levels = project().floors.map((item, i) => ({ floor: item, elevation: i * 300 }));
     expect(Math.max(...wholeHouse(levels)!.map(p => p.x))).toBeGreaterThan(1000);
     // One roof over everything: the walls of the lower part go up to it.
     updateRoof(floor(1).id, floor(1).roofs![0].id, { points: wholeHouse(levels)!, edges: ['eave', 'gable', 'eave', 'gable'] });
     const [over] = shownRoofs(floor(1), levels);
     expect(over.walls.some(item => floor(0).walls.some(wall => wall.id === item.wall.id) && item.ring[0].top > item.bottom[0] + 100)).toBe(true);
-    // The long walls stand under the upper storey for a part: only the rest goes up.
-    const long = over.walls.filter(item => item.wall.id === floor(0).walls[0].id);
+    // The long walls stand under the upper storey for a part: only the rest goes up, and the floor between them is closed.
+    const long = over.walls.filter(item => item.wall.id === floor(0).walls[0].id && Math.max(...item.ring.map(p => p.top)) > 1);
     expect(Math.min(...long.flatMap(item => item.ring.map(p => p.x)))).toBeCloseTo(400 + floor(1).walls[0].thickness / 2, 0);
+  });
+
+  it('covers a house like those people draw: a terrace of tiny walls, a gable raised by hand, an extension a little askew', () => {
+    walls(P([[0, 0], [700, 0], [700, 1500], [60, 1500], [60, 900], [0, 900]]));
+    for (const [a, b] of [[[700, 1500], [698, 1750]], [[698, 1750], [57, 1750]], [[57, 1750], [60, 1500]]]) addWall({ x: a[0], y: a[1] }, { x: b[0], y: b[1] });
+    addWall({ x: -200, y: 900 }, { x: -200, y: 2000 }); const curb = floor(0).walls.at(-1)!.id; updateWall(curb, { height: 1, startHeight: 1, endHeight: 1 });
+    updateWall(floor(0).walls[2].id, { height: 400, startHeight: 400, endHeight: 400 });
+    addFloor(undefined, 'empty'); walls(P([[450, 0], [700, 0], [700, 1500], [450, 1500]]));
+    openRoof(); const [{ roof: one }] = get(roofList), shell = roofShell(one);
+    expect(get(roofList)).toHaveLength(1); expect(one.points).toHaveLength(6); expect(shell.problem).toBeUndefined(); expect(get(uncovered)).toBe(false);
+    expect(Math.min(...one.points.map(p => p.x))).toBeGreaterThan(-20); expect(shell.under({ x: 450, y: 300 })!).toBeGreaterThan(floor(1).walls[0].height);
+    // The gable wall that is too high ends at the roof, in 3D as in a section.
+    const drawing = drawSection(project().floors, { id: 'a', name: 'A', start: { x: -100, y: 1500 }, end: { x: 800, y: 1500 } });
+    const raised = drawing.cut.filter(piece => piece.kind === 'wall' && piece.id === floor(0).walls[2].id).flatMap(piece => piece.points);
+    expect(raised.length).toBeGreaterThan(4); for (const p of raised) expect(p.z).toBeLessThan(300 + shell.under({ x: p.u - 100, y: 1500 })! + 1);
+    expect(drawing.grips.filter(grip => grip.kind === 'ridge')).toHaveLength(1);
+  });
+
+  it('moves one low edge without the other', () => {
+    const made = roof(BOX, { lows: [250, 250, 100, 250] });
+    expect(lowHeights(made)).toEqual([250, 100]);
+    expect(moveLow(made, 100, 150).lows?.[2]).toBe(150); expect(moveLow(made, 100, 250)).toEqual({ z: 250, lows: undefined });
+    const { points } = made, along = made.edges.findIndex(edge => edge === 'eave'); expect(along).toBe(0);
+    expect(roofShell(made).under(points[3])).toBeCloseTo(100); expect(roofShell(made).under(points[0])).toBeCloseTo(250);
+    const pitch = pitchForRidge(made, 420)!; expect(ridgeHeight(roofShell({ ...made, pitch }))).toBeCloseTo(420, -1);
   });
 
   it('follows its walls, and only a roof that stood on them', () => {
@@ -152,4 +186,12 @@ it('covers the walls of a house that is not square with their hull', () => {
   const [zone] = roofZones([{ floor: floor(), elevation: 0 }]);
   expect(zone.points.length).toBeGreaterThanOrEqual(4); expect(roofShell(roof(zone.points)).problem).toBeUndefined();
   expect(legacyRoof(floor())).toBeNull();
+});
+
+it('takes away what stands above a roof, and nothing else', () => {
+  const { pieces } = roofShell(roof(BOX)), face = [[0, 250, 0], [800, 250, 0], [800, 250, 600], [0, 250, 600]];
+  const area = (faces: number[][][]) => faces.reduce((sum, item) => sum + Math.abs(item.reduce((part, p, i) => { const q = item[(i + 1) % item.length]; return part + p[0] * q[2] - q[0] * p[2]; }, 0)) / 2, 0);
+  expect(area(belowRoof(face, pieces))).toBeCloseTo(800 * (250 + 250 * Math.tan(35 * Math.PI / 180)), 0);
+  const low = face.map(([x, y, z]) => [x, y, z / 3]); expect(belowRoof(low, pieces)).toEqual([low]);
+  const beside = face.map(([x, , z]) => [x, 900, z]); expect(area(belowRoof(beside, pieces))).toBeCloseTo(800 * 600);
 });

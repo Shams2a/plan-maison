@@ -61,7 +61,7 @@ function subtract(ring: Point[], hole: readonly Point[]): Point[][] {
 }
 
 /** A side of the outline: its line `n·p = at` with `n` pointing inwards, where the roof ends, and what stands there. */
-interface Side { n: Point; at: number; end: number; kind: RoofEdge; from: Point; to: Point }
+interface Side { n: Point; at: number; end: number; kind: RoofEdge; from: Point; to: Point; low: number }
 
 function sidesOf(roof: PlanRoof): Side[] {
   const turn = Math.sign(signedArea(roof.points)) || 1;
@@ -69,7 +69,7 @@ function sidesOf(roof: PlanRoof): Side[] {
     const q = roof.points[(i + 1) % roof.points.length], length = Math.hypot(q.x - p.x, q.y - p.y);
     if (length < 1) return [];
     const n = { x: -(q.y - p.y) / length * turn, y: (q.x - p.x) / length * turn }, kind = roof.edges[i] ?? 'eave', at = n.x * p.x + n.y * p.y;
-    return [{ n, at, end: at - (kind === 'wall' ? 0 : Math.max(0, roof.overhang)), kind, from: p, to: q }];
+    return [{ n, at, end: at - (kind === 'wall' ? 0 : Math.max(0, roof.overhang)), kind, from: p, to: q, low: roof.lows?.[i] ?? roof.z }];
   });
 }
 const corner = (a: Side, b: Side): Point | null => {
@@ -132,20 +132,20 @@ function rectangles(sides: readonly Side[], ring: readonly Point[]): Bay[] | nul
   return bays;
 }
 
-const planeFrom = (side: Side, slope: number, z: number): Plane => ({ a: side.n.x * slope, b: side.n.y * slope, c: z - side.at * slope });
+const planeFrom = (side: Side, slope: number, z = side.low): Plane => ({ a: side.n.x * slope, b: side.n.y * slope, c: z - side.at * slope });
 const lowest = (planes: readonly Plane[], p: Point) => Math.min(...planes.map(plane => heightOn(plane, p)));
 
 /** The slopes over one bay; the roof there is the lowest of them. */
 function slopes(roof: PlanRoof, bay: Bay): Plane[] {
   const slope = pitchSlope(roof.pitch), low = bay.sides.filter(side => side.kind === 'eave');
   if (slope < 0.01) return [{ a: 0, b: 0, c: roof.z }];
-  const planes = low.map(side => planeFrom(side, slope, roof.z));
+  const planes = low.map(side => planeFrom(side, slope));
   if (!planes.length) return [];
   if (roof.style === 'mansard') {
     // How far it is across, between two slopes that face each other.
     const across = Math.min(...low.map(side => Math.max(...bay.ring.map(p => side.n.x * p.x + side.n.y * p.y)) - side.end));
     const run = Math.min(MANSARD_BREAK_HEIGHT / slope, MANSARD_MAX_RUN_SHARE * across / 2), top = Math.min(pitchSlope(MANSARD_TOP_PITCH), slope);
-    planes.push(...low.map(side => planeFrom(side, top, roof.z + (slope - top) * (run - side.at + side.end))));
+    planes.push(...low.map(side => planeFrom(side, top, side.low + (slope - top) * (run - side.at + side.end))));
   } else if (roof.style === 'halfHip') {
     const bare = clipped(bay.ring, planes), rise = Math.max(...bare.flatMap(({ ring, plane }) => ring.map(p => heightOn(plane, p))));
     const gutter = roof.z - slope * Math.max(0, roof.overhang), cut = gutter + (1 - HALF_HIP_SHARE) * (rise - gutter);
@@ -164,18 +164,37 @@ function clipped(ring: Point[], planes: readonly Plane[]): RoofPiece[] {
   });
 }
 
+/**
+ * A roof with one ridge over an outline with recesses: every low edge looks one of two opposite ways, and those that look
+ * the same way are in line. Its slopes then bear on the whole outline, whatever its shape. Null for any other.
+ */
+function oneRidge(roof: PlanRoof, sides: readonly Side[], ring: readonly Point[]): { ring: Point[]; planes: Plane[] }[] | null {
+  const low = sides.filter(side => side.kind === 'eave'), first = low[0];
+  if (!first || roof.style === 'mansard') return null;
+  const groups = [low.filter(side => side.n.x * first.n.x + side.n.y * first.n.y > 0), low.filter(side => side.n.x * first.n.x + side.n.y * first.n.y <= 0)];
+  if (low.some(side => Math.abs(cross(side.n, first.n)) > SQUARE)) return null;
+  // The lowest reach of the outline each way: a low edge further in would send the roof below itself.
+  const least = (n: Point) => Math.min(...ring.map(p => n.x * p.x + n.y * p.y));
+  if (groups.some(group => group.some(side => Math.abs(side.at - group[0].at) > 1 || Math.abs(side.low - group[0].low) > 1 || side.end > least(side.n) + 5))) return null;
+  const along = { x: -first.n.y, y: first.n.x }, axes = [first.n, along], [a, b] = axes.map(n => { const reach = ring.map(p => n.x * p.x + n.y * p.y); return [Math.min(...reach), Math.max(...reach)]; });
+  const box = [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]].map(([s, t]) => ({ x: first.n.x * s + along.x * t, y: first.n.y * s + along.y * t }));
+  const ends = sides.filter(side => side.kind === 'gable' && Math.abs(cross(side.n, along)) < SQUARE && side.end < least(side.n) + 5);
+  const planes = slopes(roof, { ring: box, sides: [...groups.flatMap(group => group.slice(0, 1)), ...ends] });
+  return cutRegion([...ring], [], []).map(({ x0, x1, low0, low1, high0, high1 }) => ({ planes, ring: [{ x: x0, y: low0 }, { x: x1, y: low1 }, { x: x1, y: high1 }, { x: x0, y: high0 }] }));
+}
+
 export function roofShell(roof: PlanRoof): RoofShell {
   const sides = sidesOf(roof), nothing: RoofShell = { roof, pieces: [], folds: [], problem: 'shape', under: () => null };
   if (sides.length < 3) return nothing;
   const ring = grown(sides), flat = pitchSlope(roof.pitch) < 0.01;
-  const bays = isConvex(sides) ? [{ ring, sides }] : rectangles(sides, ring);
+  const convex = isConvex(sides), single = convex || flat ? null : oneRidge(roof, sides, ring), bays = convex ? [{ ring, sides }] : single ? [] : rectangles(sides, ring);
   let problem: RoofShell['problem'];
   if (!bays) {
     // Flat over any outline; with a slope asked for, a flat one stands in for it and `problem` says why.
     const plane: Plane = { a: 0, b: 0, c: roof.z }, pieces = cutRegion(ring, [], []).map(({ x0, x1, low0, low1, high0, high1 }) => ({ plane, ring: [{ x: x0, y: low0 }, { x: x1, y: low1 }, { x: x1, y: high1 }, { x: x0, y: high0 }] }));
     return { roof, pieces, folds: [], ...!flat && { problem: 'shape' as const }, under: p => insideOutline(p, ring) ? roof.z : null };
   }
-  const covers = bays.map(bay => ({ ...bay, planes: slopes(roof, bay) }));
+  const covers: { ring: Point[]; planes: Plane[] }[] = single ?? bays.map(bay => ({ ring: bay.ring, planes: slopes(roof, bay) }));
   const parts = covers.flatMap(cover => cover.planes.length ? clipped(cover.ring, cover.planes) : []);
   const pieces: RoofPiece[] = parts.flatMap((part, i) => {
     let left = [part.ring];
@@ -188,12 +207,12 @@ export function roofShell(roof: PlanRoof): RoofShell {
     return left.map(rest => ({ ring: rest, plane: part.plane }));
   });
   if (!flat && ringArea(ring) - pieces.reduce((sum, piece) => sum + ringArea(piece.ring), 0) > 500) problem = 'open';
-  const within = (bay: Bay, p: Point) => { const turn = Math.sign(signedArea(bay.ring)); return bay.ring.every((a, i) => { const b = bay.ring[(i + 1) % bay.ring.length]; return turn * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) >= -EPS * Math.hypot(b.x - a.x, b.y - a.y); }); };
+  const within = (bay: Pick<Bay, 'ring'>, p: Point) => { const turn = Math.sign(signedArea(bay.ring)); return bay.ring.every((a, i) => { const b = bay.ring[(i + 1) % bay.ring.length]; return turn * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) >= -EPS * Math.hypot(b.x - a.x, b.y - a.y); }); };
   const under = (p: Point) => {
     const heights = covers.filter(cover => cover.planes.length && within(cover, p)).map(cover => lowest(cover.planes, p));
     return heights.length ? Math.max(...heights) : null;
   };
-  const planeAt = (p: Point) => pieces.find(piece => within({ ring: piece.ring, sides: [] }, p))?.plane;
+  const planeAt = (p: Point) => pieces.find(piece => within(piece, p))?.plane;
   const folds = pieces.flatMap(({ ring: around, plane }) => around.flatMap((p, i): [Point, Point][] => {
     const q = around[(i + 1) % around.length], length = Math.hypot(q.x - p.x, q.y - p.y);
     if (length < 1) return [];
@@ -209,9 +228,11 @@ export const ridgeHeight = (shell: RoofShell) => Math.max(shell.roof.z, ...shell
 
 /** The slope that brings the ridge of a roof to a height (of its underside); null where no slope does. */
 export function pitchForRidge(roof: PlanRoof, ridge: number): number | null {
-  const trial = ridgeHeight(roofShell({ ...roof, pitch: 45 })) - roof.z;
-  if (roof.style === 'mansard' || trial < 1 || ridge <= roof.z) return null;
-  return Math.min(75, Math.max(1, Math.round(Math.atan((ridge - roof.z) / trial) * 1800 / Math.PI) / 10));
+  const at = (pitch: number) => ridgeHeight(roofShell({ ...roof, pitch }));
+  if (roof.style === 'mansard' || at(45) - roof.z < 1 || ridge <= roof.z) return null;
+  let low = 1, high = 75;
+  while (high - low > 0.02) { const middle = (low + high) / 2; if (at(middle) < ridge) low = middle; else high = middle; }
+  return Math.round(low * 10) / 10;
 }
 
 /** cm² of covering, measured along the slopes. */

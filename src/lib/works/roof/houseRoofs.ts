@@ -32,10 +32,10 @@ export const levelsAt = (project: Project, phase: Phase, floorId = project.activ
 export function openZones(project: Project, phase: Phase): RoofZone[] {
   const levels = levelsAt(project, phase), roofs = houseRoofs(project, phase), height = (id: string) => levels.find(level => level.floor.id === id)?.elevation ?? 0;
   // A roof over the whole house covers its lower parts too.
-  return roofZones(levels).filter(zone => !roofs.some(({ floor, roof }) => height(floor.id) >= height(zone.floor.id) && coverShare(zone.points, roof.points) > 0.5));
+  return roofZones(levels, roofs.map(({ floor, roof }) => ({ points: roof.points, elevation: height(floor.id) })));
 }
 
-const same = (a: PlanRoof, b: PlanRoof) => sameOutline(a.points, b.points) && a.edges.join() === b.edges.join() && a.pitch === b.pitch && a.z === b.z && a.overhang === b.overhang && a.style === b.style;
+const same = (a: PlanRoof, b: PlanRoof) => sameOutline(a.points, b.points) && a.edges.join() === b.edges.join() && a.pitch === b.pitch && a.z === b.z && a.lows?.join() === b.lows?.join() && a.overhang === b.overhang && a.style === b.style;
 
 /** Roofs over the walls of `to` go up or down to it: a storey came on top, or the top one went. */
 export function handRoofs(from: Floor, to: Floor, phase: Phase): void {
@@ -62,7 +62,7 @@ export function shownRoofs(floor: Floor, levels: readonly { floor: Floor; elevat
   return (floor.roofs ?? []).map(roof => {
     const shell = roofShell(roof), standing = (walls: readonly Wall[]) => walls.filter(wall => roof.work === 'demolish' ? wall.work !== 'new' : wall.work !== 'demolish');
     const walls = shell.pieces.length ? levels.filter(level => level.elevation <= base + 1).flatMap(level => {
-      const higher = levels.filter(other => other.elevation > level.elevation + 1).flatMap(other => standing(other.floor.walls));
+      const higher = levels.filter(other => other.elevation > level.elevation + 1).flatMap(other => standing(other.floor.walls).map(wall => ({ wall, floor: other.elevation - base })));
       return risenWalls(roof, shell.folds, shell.under, standing(level.floor.walls), level.elevation - base, higher);
     }) : [];
     return { ...shell, ...roof.work && { work: roof.work }, walls };

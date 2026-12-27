@@ -219,6 +219,10 @@ export function readProject(value: unknown): Project {
       number(item.pitch, `${path}.pitch`); number(item.z, `${path}.z`); number(item.overhang, `${path}.overhang`);
       if (item.pitch < 0 || item.pitch > 80) fail(`${path}.pitch`, 'must be between 0 and 80');
       if (item.overhang < 0 || item.overhang > 500) fail(`${path}.overhang`, 'must be between 0 and 500');
+      if (item.lows !== undefined) {
+        if (!Array.isArray(item.lows) || item.lows.length !== item.points.length) fail(`${path}.lows`, 'must have one height for each point');
+        for (const [i, low] of item.lows.entries()) number(low, `${path}.lows[${i}]`);
+      }
       if (item.style !== undefined) choice(item.style, ['halfHip', 'mansard'], `${path}.style`);
       if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
     });

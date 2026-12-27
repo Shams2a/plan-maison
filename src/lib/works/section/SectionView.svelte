@@ -167,7 +167,7 @@
               onpointermove={e => sectionHover.set(elementUnder(e))} onpointerleave={() => sectionHover.set(null)} onclick={e => pick(elementUnder(e))}>
               <!-- eslint-disable-next-line svelte/no-at-html-tags -- built from numbers, and text that sheetSvg escapes -->
               {@html svg.inner}<g pointer-events="none">{@html litSvg}</g>
-              {#if !$viewOnly && sheet && drawing}{#each drawing.grips as grip (grip.roofId + grip.kind)}
+              {#if !$viewOnly && sheet && drawing}{#each drawing.grips as grip (grip.roofId + grip.kind + (grip.low ?? ''))}
                 <circle data-roof-grip={grip.kind} cx={grip.u - sheet.box.left} cy={sheet.box.top - grip.z} r={2.4 * mm} fill="#2563eb" stroke="#ffffff" stroke-width={0.6 * mm} class="cursor-ns-resize touch-none"
                   onpointerdown={e => pullRoof(e, grip, scale)}><title>{$w(grip.kind === 'eave' ? 'roofPullEave' : 'roofPullRidge')}</title></circle>
               {/each}{/if}

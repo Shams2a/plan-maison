@@ -277,6 +277,8 @@ export interface PlanRoof {
   pitch: number;
   /** Where the underside meets the outline at its low edges, in cm above the storey's floor surface. */
   z: number;
+  /** Where the low edges are not all at one height: the height of each side, `z` being the highest. */
+  lows?: number[];
   /** In cm. None against a wall. */
   overhang: number;
   /** Gables cut off by a small hip, or slopes in two parts. */

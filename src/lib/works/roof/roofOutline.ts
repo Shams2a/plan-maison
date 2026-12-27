@@ -2,6 +2,7 @@ import { getWallEndHeight, getWallStartHeight, type Floor, type PlanRoof, type P
 import { cutArea } from '$lib/utils/polygonCut';
 import { wallPathSpans } from '$lib/utils/wallProfiles';
 import { eavesHeight } from '$lib/utils/roofGeometry';
+import { insideOutline } from '../slabs/slabs';
 import { ringArea } from './planRoof';
 
 /**
@@ -16,6 +17,10 @@ const SQUARE = 0.02;
 const SLIVER = 20;
 /** Smaller than this, in cm², is not worth a roof. */
 const SMALL = 15_000;
+
+/** A wall lower than this is a garden wall, a parapet or the edge of a terrace: no roof stands on it. */
+const LOW_WALL = 150;
+export const bearing = (walls: readonly Wall[]) => walls.filter(wall => Math.max(getWallStartHeight(wall), getWallEndHeight(wall)) >= LOW_WALL);
 
 interface Bar { from: Point; to: Point; half: number }
 const barsOf = (walls: readonly Wall[]): Bar[] => walls.flatMap(wall => wallPathSpans(wall).map(({ start, end }) => ({ from: start, to: end, half: wall.thickness / 2 })))
@@ -111,22 +116,42 @@ function outlines(cells: boolean[][], xs: readonly number[], ys: readonly number
   return found;
 }
 
-/** The parts of the house to cover, largest first. `levels` are the storeys of one building with their heights. */
-export function roofZones(levels: readonly Level[]): RoofZone[] {
-  const sorted = [...levels].filter(({ floor }) => floor.walls.length).sort((a, b) => a.elevation - b.elevation);
-  return sorted.flatMap(({ floor }, k): RoofZone[] => {
-    const own = barsOf(floor.walls), above = sorted.slice(k + 1).flatMap(level => barsOf(level.floor.walls)), z = eavesHeight(floor.walls);
+/** An outline along the axes without steps too small to be meant: the longer neighbour carries on. */
+function evened(points: Point[], walls: boolean[]): { points: Point[]; walls: boolean[] } {
+  let list = points, held = walls;
+  while (list.length > 4) {
+    const n = list.length, length = (i: number) => { const p = list[i % n], q = list[(i + 1) % n]; return Math.hypot(q.x - p.x, q.y - p.y); };
+    const k = list.reduce((best, _, i) => length(i) < length(best) ? i : best, 0);
+    if (length(k) > SLIVER) break;
+    const last = (k + n - 1) % n, next = (k + 1) % n, keep = length(last) >= length(next) ? last : next, upright = Math.abs(list[last].x - list[k].x) < 1e-6, line = upright ? list[keep].x : list[keep].y;
+    const on = (p: Point): Point => upright ? { x: line, y: p.y } : { x: p.x, y: line }, moved = list.map((p, i) => i === last || i === (next + 1) % n ? on(p) : p), kind = held.map((wall, i) => i === last ? held[keep] : wall);
+    const stays = (_: unknown, i: number) => i !== k && i !== next;
+    list = moved.filter(stays); held = kind.filter(stays);
+  }
+  return { points: list, walls: held };
+}
+
+/**
+ * The parts of the house to cover, largest first. `levels` are the storeys of one building with their heights; `done` are
+ * the outlines of the roofs there already, with the height of their storey.
+ */
+export function roofZones(levels: readonly Level[], done: readonly { points: Point[]; elevation: number }[] = []): RoofZone[] {
+  const sorted = levels.map(({ floor, elevation }) => ({ floor: { ...floor, walls: bearing(floor.walls) }, own: floor, elevation })).filter(({ floor }) => floor.walls.length).sort((a, b) => a.elevation - b.elevation);
+  return sorted.flatMap(({ floor: { walls: standing }, own: floor, elevation }, k): RoofZone[] => {
+    const covers = done.filter(item => item.elevation >= elevation - 1).map(item => item.points);
+    const own = barsOf(standing), above = sorted.slice(k + 1).flatMap(level => barsOf(level.floor.walls)), z = eavesHeight(standing);
     if (!own.length || z === null) return [];
     const angle = mainAngle(own), c = Math.cos(angle), s = Math.sin(angle);
     const turned = (p: Point): Point => ({ x: p.x * c + p.y * s, y: p.y * c - p.x * s }), back = (p: Point): Point => ({ x: Math.round((p.x * c - p.y * s) * 10) / 10, y: Math.round((p.x * s + p.y * c) * 10) / 10 });
     const straight = own.filter(bar => square(bar, angle)), list = boxes(straight, turned), upper = boxes(above.filter(bar => square(bar, angle)), turned);
-    const xs = gridLines(list.flatMap(box => [box.x0, box.x1]), upper.flatMap(box => [box.x0, box.x1])), ys = gridLines(list.flatMap(box => [box.y0, box.y1]), upper.flatMap(box => [box.y0, box.y1]));
+    const xs = gridLines(list.flatMap(box => [box.x0, box.x1]), [...upper.flatMap(box => [box.x0, box.x1]), ...covers.flat().map(p => turned(p).x)]), ys = gridLines(list.flatMap(box => [box.y0, box.y1]), [...upper.flatMap(box => [box.y0, box.y1]), ...covers.flat().map(p => turned(p).y)]);
     const mine = enclosed(list, xs, ys), taken = enclosed(upper, xs, ys);
+    if (covers.length) taken.forEach((column, i) => column.forEach((held, j) => { const p = back({ x: (xs[i] + xs[i + 1]) / 2, y: (ys[j] + ys[j + 1]) / 2 }); column[j] = held || covers.some(ring => insideOutline(p, ring)); }));
     const at = (p: Point) => { const q = turned(p), i = xs.findIndex((x, n) => q.x >= x - 1 && q.x <= xs[n + 1] + 1), j = ys.findIndex((y, n) => q.y >= y - 1 && q.y <= ys[n + 1] + 1); return mine[i]?.[j] ?? false; };
     // A slanted partition changes nothing; a slanted or curved outer wall does.
     if (own.some(bar => !square(bar, angle) && !(at(bar.from) && at(bar.to))) || (own.length !== straight.length && !mine.flat().some(Boolean))) {
       const points = around(own);
-      if (above.length && cutArea(points, [], [around(above)]) > ringArea(points) / 2) return [];
+      if (above.length && cutArea(points, [], [around(above)]) > ringArea(points) / 2 || covers.some(ring => coverShare(points, ring) > 0.5)) return [];
       return points.length > 2 ? [{ floor, points: points.map(({ x, y }) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 })), walls: points.map(() => false), z }] : [];
     }
     return outlines(mine.map((column, i) => column.map((inside, j) => inside && !taken[i][j])), xs, ys).map(({ points, steps }) => {
@@ -149,19 +174,35 @@ export function roofZones(levels: readonly Level[]): RoofZone[] {
         }
         return held > whole / 2;
       });
-      return { floor, points: corners.map(i => back(points[i])), walls, z };
+      const even = evened(corners.map(i => points[i]), walls);
+      return { floor, points: even.points.map(back), walls: even.walls, z };
     }).filter(zone => ringArea(zone.points) > SMALL && Math.min(...zone.points.map((p, i) => { const q = zone.points[(i + 1) % zone.points.length]; return Math.hypot(q.x - p.x, q.y - p.y); })) > SLIVER);
   }).sort((a, b) => ringArea(b.points) - ringArea(a.points));
 }
 
 /** The whole house from above: every storey under one roof. */
 export function wholeHouse(levels: readonly Level[]): Point[] | null {
-  const walls = levels.flatMap(({ floor }) => floor.walls);
+  const walls = levels.flatMap(({ floor }) => bearing(floor.walls));
   return walls.length ? roofZones([{ floor: { ...levels[0].floor, walls }, elevation: 0 }])[0]?.points ?? null : null;
 }
 
 /** The share of a zone that a roof's outline covers. */
 export const coverShare = (zone: readonly Point[], roof: readonly Point[]) => cutArea([...zone], [], [[...roof]]) / Math.max(1, ringArea(zone));
+
+/** How high the walls under each side of an outline go, in the terms of a storey `base` cm up; `other` where none stands there. */
+export function wallTops(points: readonly Point[], levels: readonly Level[], base: number, other: number): number[] {
+  const down = [...levels].sort((a, b) => b.elevation - a.elevation);
+  return points.map((p, i) => {
+    const q = points[(i + 1) % points.length], length = Math.hypot(q.x - p.x, q.y - p.y) || 1, dir = { x: (q.x - p.x) / length, y: (q.y - p.y) / length };
+    const found = down.map(({ floor, elevation }) => bearing(floor.walls).flatMap(wall => {
+      const ends = [wall.start, wall.end].map(at => ({ along: (at.x - p.x) * dir.x + (at.y - p.y) * dir.y, off: Math.abs((at.x - p.x) * dir.y - (at.y - p.y) * dir.x) }));
+      const under = Math.min(length, Math.max(ends[0].along, ends[1].along)) - Math.max(0, Math.min(ends[0].along, ends[1].along));
+      return under > 1 && ends.every(({ off }) => off < wall.thickness / 2 + 15) ? [{ under, top: elevation - base + Math.max(getWallStartHeight(wall), getWallEndHeight(wall)) }] : [];
+    }).sort((a, b) => b.under - a.under));
+    // The highest storey that stands under most of the side.
+    return (found.find(list => list.reduce((sum, { under }) => sum + under, 0) > length / 2) ?? found.findLast(list => list.length))?.[0].top ?? other;
+  });
+}
 
 // ── Roofs go with their walls ─────────────────────────────────────────────────────────────────────
 
@@ -179,7 +220,7 @@ export function followRoofs(floor: Floor, previous: Floor): boolean {
   if (!floor.roofs?.length) return false;
   const now = new Map(floor.walls.map(wall => [wall.id, wall])), key = (walls: readonly Wall[]) => JSON.stringify(walls.map(({ id, start, end, thickness, height, startHeight, endHeight }) => [id, start, end, thickness, height, startHeight, endHeight]));
   if (key(floor.walls) === key(previous.walls)) return false;
-  const top = eavesHeight(previous.walls.filter(wall => wall.work !== 'demolish')), next = eavesHeight(floor.walls.filter(wall => wall.work !== 'demolish'));
+  const top = eavesHeight(bearing(previous.walls).filter(wall => wall.work !== 'demolish')), next = eavesHeight(bearing(floor.walls).filter(wall => wall.work !== 'demolish'));
   let changed = false;
   floor.roofs = floor.roofs.map(roof => {
     const before = previous.roofs?.find(item => item.id === roof.id);
@@ -208,9 +249,10 @@ export function followRoofs(floor: Floor, previous: Floor): boolean {
       return Math.abs(det) < 1e-3 || (!line.moved && !last.moved) ? roof.points[i] : { x: Math.round((last.at * line.n.y - last.n.y * line.at) / det * 10) / 10, y: Math.round((last.n.x * line.at - last.at * line.n.x) / det * 10) / 10 };
     });
     const z = top !== null && next !== null && before.z === roof.z && Math.abs(roof.z - top) < 1 ? next : roof.z;
-    if (ringArea(points) < SMALL || (z === roof.z && points.every((p, i) => p.x === roof.points[i].x && p.y === roof.points[i].y))) return roof;
+    const lows = top !== null && next !== null && next !== top && roof.lows && JSON.stringify(before.lows) === JSON.stringify(roof.lows) ? roof.lows.map(low => Math.abs(low - top) < 1 ? next : low) : roof.lows;
+    if (ringArea(points) < SMALL || (z === roof.z && lows === roof.lows && points.every((p, i) => p.x === roof.points[i].x && p.y === roof.points[i].y))) return roof;
     changed = true;
-    return { ...roof, points, z };
+    return { ...roof, points, z, ...lows && { lows } };
   });
   return changed;
 }
@@ -218,8 +260,10 @@ export function followRoofs(floor: Floor, previous: Floor): boolean {
 // ── Walls go up to their roof ─────────────────────────────────────────────────────────────────────
 
 /** A part of a wall between its own top and the roof: an upright block, with a height for each corner of its ring. */
-export interface RisenWall { wall: Wall; ring: (Point & { top: number })[]; bottom: [number, number] }
+export interface RisenWall { wall: Wall; ring: (Point & { top: number })[]; bottom: [number, number]; /** The edge of a floor between two storeys, there whatever the roof. */ band?: true }
 
+/** A gap up to this between two storeys is the thickness of a floor. */
+const MAX_FLOOR = 60;
 /** The part of `wall` another one stands on, from its start. */
 function stoodOn(wall: Wall, other: Wall): [number, number] | null {
   const dx = wall.end.x - wall.start.x, dy = wall.end.y - wall.start.y, length = Math.hypot(dx, dy) || 1, ends = [other.start, other.end].map(p => ({ along: ((p.x - wall.start.x) * dx + (p.y - wall.start.y) * dy) / length, off: Math.abs((p.x - wall.start.x) * dy - (p.y - wall.start.y) * dx) / length }));
@@ -231,9 +275,9 @@ function stoodOn(wall: Wall, other: Wall): [number, number] | null {
 /**
  * The walls under a side of the roof go up to it: gables, and a wall the roof was raised above. `walls` stand `lift` cm
  * above the storey the roof belongs to (less than nothing for a lower one); heights come out in the roof's own terms.
- * Where one of `higher` stands on a wall, that one goes up instead.
+ * Where one of `higher` stands on a wall, that one goes up instead, and only the thickness of its floor is closed.
  */
-export function risenWalls(roof: PlanRoof, folds: readonly [Point, Point][], under: (p: Point) => number | null, walls: readonly Wall[], lift = 0, higher: readonly Wall[] = []): RisenWall[] {
+export function risenWalls(roof: PlanRoof, folds: readonly [Point, Point][], under: (p: Point) => number | null, walls: readonly Wall[], lift = 0, higher: readonly { wall: Wall; floor: number }[] = []): RisenWall[] {
   return walls.flatMap(wall => {
     const { start, end } = wall, dx = end.x - start.x, dy = end.y - start.y, length = Math.hypot(dx, dy), half = wall.thickness / 2;
     if (length < 1 || wall.curvePoint) return [];
@@ -244,10 +288,15 @@ export function risenWalls(roof: PlanRoof, folds: readonly [Point, Point][], und
       const from = Math.max(-half, Math.min(...along)), to = Math.min(length + half, Math.max(...along));
       if (to - from > 1) spans.push([from, to]);
     });
-    const open = higher.reduce((left, other) => { const held = stoodOn(wall, other); return held ? left.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, held[0])], [Math.max(a, held[1]), b]]).filter(([a, b]) => b - a > 1) : left; }, spans);
+    const open = higher.reduce((left, other) => { const held = stoodOn(wall, other.wall); return held ? left.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, held[0])], [Math.max(a, held[1]), b]]).filter(([a, b]) => b - a > 1) : left; }, spans);
     const at = (t: number, side = 0): Point => ({ x: start.x + dir.x * t + n.x * half * side, y: start.y + dir.y * t + n.y * half * side });
     const foot = (t: number) => { const share = Math.min(1, Math.max(0, t / length)); return lift + getWallStartHeight(wall) + (getWallEndHeight(wall) - getWallStartHeight(wall)) * share; };
-    return open.flatMap(([from, to]) => {
+    const closed = spans.flatMap(([from, to]) => higher.flatMap((other): RisenWall[] => {
+      const held = stoodOn(wall, other.wall), a = Math.max(from, held?.[0] ?? 0), b = held ? Math.min(to, held[1]) : 0, bottom: [number, number] = [foot(a), foot(b)], gaps = bottom.map(z => other.floor - z);
+      if (!held || b - a < 1 || gaps.some(gap => gap < 1 || gap > MAX_FLOOR)) return [];
+      return [{ wall, band: true, bottom, ring: [at(a, -1), at(b, -1), at(b, 1), at(a, 1)].map(p => ({ ...p, top: other.floor })) }];
+    }));
+    return [...closed, ...open.flatMap(([from, to]) => {
       // It bends where a ridge or a hip crosses either face.
       const bends = folds.flatMap(([p, q]) => [-1, 0, 1].flatMap(side => {
         const o = at(0, side), d = { x: q.x - p.x, y: q.y - p.y }, det = dir.x * d.y - dir.y * d.x;
@@ -261,6 +310,6 @@ export function risenWalls(roof: PlanRoof, folds: readonly [Point, Point][], und
         const ring = corners.map((p, k) => ({ ...p, top: Math.max(under(p) ?? -Infinity, k === 0 || k === 3 ? bottom[0] : bottom[1]) }));
         return ring.some((p, k) => p.top - (k === 0 || k === 3 ? bottom[0] : bottom[1]) > 1) ? [{ wall, ring, bottom }] : [];
       });
-    });
+    })];
   });
 }

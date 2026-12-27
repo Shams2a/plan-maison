@@ -5,7 +5,8 @@ import { furnitureElevation } from '$lib/utils/furnitureElevation';
 import { FIXTURES } from '../pipes/pipes';
 import { roofParts } from '../roof/roofParts';
 import { shownRoofs, type ShownRoof } from '../roof/houseRoofs';
-import { heightOn, ROOF_THICKNESS, shellFaces } from '../roof/planRoof';
+import { heightOn, ROOF_THICKNESS, shellFaces, type RoofPiece } from '../roof/planRoof';
+import { belowRoof } from '../roof/roofTrim';
 import { ceilingHeightAt, roomCeilingPlane } from '$lib/utils/roomCeilingPlane';
 import { resolveRoomGeometry } from '$lib/utils/roomDetection';
 import { roomHoles } from '$lib/utils/roomNesting';
@@ -36,7 +37,7 @@ export interface SectionFixture { id: string; catalogId: string; from: number; t
 /** `under` follows the slope; `low` are the zones without LOW_HEADROOM; `high` is the clearest place. */
 export interface SectionHeadroom { floor: number; low: UZ[][]; high: { u: number; height: number } | null }
 /** `kind` is what moves. The roof's own heights are counted from `base`, the floor of its storey. */
-export interface RoofGrip extends UZ { roofId: string; floorId: string; kind: 'eave' | 'ridge'; base: number }
+export interface RoofGrip extends UZ { roofId: string; floorId: string; kind: 'eave' | 'ridge'; base: number; /** The low edges that move with an 'eave'. */ low?: number }
 export interface SectionDrawing {
   cut: CutPiece[]; openings: CutOpening[];
   /** Behind the plane, farthest first. */
@@ -308,10 +309,23 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
   const levelled = floorElevations(floors);
   let guessedFloors = false, below: { top: number } | null = null;
 
-  const add = (kind: Solid, id: string, ring: Corner[], work?: WorkStatus) => {
-    const points = slice(ring);
-    if (points) cut.push({ kind, id, points, ...work && { work } });
-    faces.push(...sides(ring, { kind, id, ...work && { work } }));
+  // The roofs in the drawing's own terms: they end the walls under them.
+  const covers = levelled.flatMap(({ floor, elevation }) => shownRoofs(floor).filter(({ work }) => work !== 'demolish').map(({ pieces }) => ({ elevation, pieces: pieces.map(({ ring, plane }): RoofPiece => ({
+    ring: ring.map(p => { const { u, v } = at(p); return { x: u, y: v }; }),
+    plane: { a: plane.a * along.x + plane.b * along.y, b: plane.a * along.y - plane.b * along.x, c: heightOn(plane, line.start) + elevation },
+  })) })));
+  const trimmed = (points: P3[], elevation: number): P3[][] => covers.filter(cover => cover.elevation >= elevation - 1).reduce((parts, { pieces }) => parts.flatMap(item => belowRoof(item.map(p => [p.u, p.v, p.z]), pieces).map(part => part.map(([u, v, z]) => ({ u, v, z })))), [points]);
+
+  const partsOf = (seen: Face, elevation: number): Face[] => {
+    const parts = trimmed(seen.points.map(p => ({ ...p, v: depth(seen, p.u, p.z) })), elevation);
+    if (parts.length === 1 && parts[0].length === seen.points.length) return [seen];
+    return parts.map(part => { const us = part.map(p => p.u), zs = part.map(p => p.z); return { ...seen, over: [], points: flat(part), box: [Math.min(...us), Math.max(...us), Math.min(...zs), Math.max(...zs)] }; });
+  };
+
+  const add = (kind: Solid, id: string, ring: Corner[], work?: WorkStatus, base = 0) => {
+    const points = slice(ring), wall = kind === 'wall';
+    if (points) for (const part of wall ? trimmed(points.map(p => ({ ...p, v: 0.01 })), base).map(flat) : [points]) cut.push({ kind, id, points: part, ...work && { work } });
+    for (const seen of sides(ring, { kind, id, ...work && { work } })) faces.push(...wall ? partsOf(seen, base) : [seen]);
   };
   const upright = (ring: Point[], bottom: number, top: number): Corner[] => ring.map(p => ({ ...at(p), top, bottom }));
 
@@ -434,10 +448,17 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
     faces.push(...seen);
     const heights = [...bands.flat().map(p => p.z + ROOF_THICKNESS), ...seen.flatMap(part => part.points.map(p => p.z))];
     if (heights.length) levels.add(Math.max(...heights));
-    for (const { wall, ring, bottom } of roof.walls) add('wall', wall.id, ring.map((p, i) => ({ ...at(p), top: base + p.top, bottom: base + (i === 0 || i === 3 ? bottom[0] : bottom[1]) })), roof.work ?? wall.work);
+    for (const { wall, ring, bottom, band } of roof.walls) add('wall', wall.id, ring.map((p, i) => ({ ...at(p), top: base + p.top, bottom: base + (i === 0 || i === 3 ? bottom[0] : bottom[1]) })), band ? wall.work : roof.work ?? wall.work, base);
     if (roof.work === 'demolish' || !ends.length) return;
     const all = bands.flat(), ridge = all.reduce((best, p) => p.z > best.z + 0.1 ? p : best), eave = all.reduce((best, p) => p.z < best.z - 0.1 ? p : best);
-    grips.push({ u: eave.u, z: eave.z + ROOF_THICKNESS / 2, roofId: id, floorId, kind: 'eave', base });
+    // One for each height of its low edges, where the plane crosses them.
+    const { points, edges, lows, z } = roof.roof, crossed = new Map<number, number>();
+    if (lows) points.forEach((p, i) => {
+      const a = at(p), b = at(points[(i + 1) % points.length]), low = lows[i] ?? z;
+      if (edges[i] === 'eave' && (a.v >= 0) !== (b.v >= 0) && !crossed.has(low)) crossed.set(low, a.u + (b.u - a.u) * a.v / (a.v - b.v));
+    });
+    if (crossed.size) for (const [low, u] of crossed) grips.push({ u, z: base + low + ROOF_THICKNESS / 2, roofId: id, floorId, kind: 'eave', base, low });
+    else grips.push({ u: eave.u, z: eave.z + ROOF_THICKNESS / 2, roofId: id, floorId, kind: 'eave', base });
     if (ridge.z - eave.z > 5) grips.push({ u: ridge.u, z: ridge.z + ROOF_THICKNESS, roofId: id, floorId, kind: 'ridge', base });
   }
 
@@ -476,7 +497,7 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
       crossed.push(...crossings(whole));
       for (const part of span.segments) {
         const points = slice(block(part.offsetX - part.width / 2, part.offsetX + part.width / 2, elevation + (part.bottomY || -slab), elevation + part.topYLeft, elevation + part.topYRight));
-        if (points) cut.push({ kind: 'wall', id: wall.id, points, ...work && { work } });
+        if (points) for (const piece of trimmed(points.map(p => ({ ...p, v: 0.01 })), elevation)) cut.push({ kind: 'wall', id: wall.id, points: flat(piece), ...work && { work } });
       }
       const middle = place(0, 0), far = place(span.length, 0);
       for (const { item, kind, hole } of holes) {
@@ -491,8 +512,9 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
       for (const seen of sides(whole, { kind: 'wall', id: wall.id, facet: curved, ...work && { work } })) {
         // Between two facets of a curve there is no end to see.
         if ((seen.edge === 1 && index < spans.length - 1) || (seen.edge === 3 && index > 0)) continue;
-        faces.push(seen);
-        if (seen.edge % 2) continue;
+        const shown = partsOf(seen, elevation);
+        faces.push(...shown);
+        if (seen.edge % 2 || !shown.length) continue;
         // On the long faces, the openings are drawn with their wall, so nothing comes between them.
         const across = seen.edge ? half : -half;
         for (const { item, kind, hole } of holes) {
@@ -500,7 +522,7 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
           if (to - from < 0.05) continue;
           const a = place(from, across), b = place(to, across);
           const points = behind([{ ...a, z: elevation + hole.bottom }, { ...b, z: elevation + hole.bottom }, { ...b, z: elevation + hole.top }, { ...a, z: elevation + hole.top }]);
-          if (points.length > 2) seen.over.push({ kind, id: item.id, points: flat(points), ...state && { work: state } });
+          if (points.length > 2) shown[shown.length - 1].over.push({ kind, id: item.id, points: flat(points), ...state && { work: state } });
         }
       }
     });

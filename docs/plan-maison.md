@@ -107,9 +107,11 @@ En 3D, les tuyaux fins sont grossis pour rester visibles, et se devinent à trav
 Trois clics : **Construire → Ajouter un toit**, choisir la forme, **Terminé**. Le contour des murs extérieurs, la hauteur et les bords sont remplis tout seuls, et la 3D s'ouvre aussitôt. Les maisons en L ou en T sont prises en compte.
 
 - **Formes** : 2 pans, 4 pans, 1 pan, plat, demi-croupe, mansardé.
-- **Hauteurs** : bas du toit, faîtage, pente et débord se tapent dans la barre. La pente suit le faîtage, et l'inverse. Dans un **plan de coupe**, glisser le point bleu du bas du toit ou celui du faîtage.
-- **Plusieurs toits** : **+ Un autre toit** couvre la partie suivante de la maison, par exemple une extension plus basse, posée contre le mur. Quand tout est couvert, il permet de tracer un contour à la main, angle par angle.
-- **Mezzanine** : un seul toit couvre la mezzanine et le vide à côté. Si la mezzanine est dessinée comme un niveau, **Couvrir toute la maison** étend le toit et fait monter les murs du dessous. La coupe donne la hauteur libre et colore les zones sous 1,80 m.
+- **Mezzanine ou étage partiel** : un seul toit part des murs de l'étage et redescend jusqu'aux murs du dessous. La pente monte toute seule s'il le faut pour passer au-dessus de l'étage. Si la forme choisie ne le permet pas, chaque partie reçoit son toit, le plus bas étant posé contre le mur.
+- **Hauteurs** : gouttières, faîtage, pente et débord se tapent dans la barre, mesurés depuis le sol du rez-de-chaussée. La pente suit le faîtage, et l'inverse. Dans un **plan de coupe**, glisser le point bleu d'une gouttière ou celui du faîtage. La coupe donne aussi la hauteur libre et colore les zones sous 1,80 m.
+- **Étage ajouté ou mur déplacé après coup** : si une partie de la maison n'a plus de toit, la barre le signale. **Couvrir toute la maison** refait le toit en un clic.
+- **+ Un autre toit** couvre une partie qui n'en a pas. Quand tout est couvert, il permet de tracer un contour à la main, angle par angle.
+- Un mur trop haut est coupé au ras du toit à l'affichage, un mur trop bas monte jusqu'à lui. Le plan n'est pas modifié. Les murs de moins de 1,50 m (terrasse, muret) ne portent pas de toit.
 - **Régler les bords**, pour les cas particuliers : sur le plan, un clic sur un bord le change (gouttière, pignon, contre un mur), un glissé le déplace.
 - Déplacer un mur extérieur déplace le bord du toit posé dessus.
 - **Toits**, en bas à droite de la 3D, les masque pour voir l'intérieur.
