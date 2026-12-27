@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>open3dFloorplan</title>
+		<script>
+			// Dark before the first paint: without this the page is white until the app has loaded.
+			// The same choice as src/lib/stores/theme.ts makes once it runs.
+			try {
+				var theme = null;
+				try { theme = localStorage.getItem('o3d_theme'); } catch (e) { /* storage is blocked: follow the system */ }
+				if (theme === 'dark' || ((!theme || theme === 'system') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+			} catch (e) { /* the app applies the theme when it loads */ }
+		</script>
+		<meta http-equiv="content-security-policy" content="default-src 'self'; frame-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; img-src 'self' data: blob:; object-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-MEEyJzZROalRz5aPFsj0Ul05eVIy9Sk5P7zn0cPEhoI='; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+		<link href="/plan-maison/_app/immutable/entry/start.W9C5BHDU.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/entry/payload.DSmR2FwN.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/DclECHGd.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/DWMosO4H.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CTOVrh0Y.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CCn3vp6n.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/Dkm69l5T.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/entry/app.5rFxeJzy.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/nodes/0.BhF0r352.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/COiEfhsA.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/BvgKFW7P.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CtascF5T.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/B7ONJPh3.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CGVmQEXd.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CiCnrUjU.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/Dt5W4qic.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CQxyTP0T.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/BCvSEaa5.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/Bo2MX23P.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/C09X4Ct3.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/Cvn9eNIg.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/C36NrZrt.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/DZj5843W.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/BoY_USOH.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/Cj7dNOWO.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/DVVjuXLS.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/CjQVy5_g.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/DCAR1wVq.js" rel="modulepreload">
+		<link href="/plan-maison/_app/immutable/chunks/B7uIqYxo.js" rel="modulepreload">
+		<link href="/plan-maison/_app/env.js" rel="modulepreload">
+		
+		<link href="/plan-maison/_app/immutable/assets/0.Bl4Z2IM3.css" rel="stylesheet">
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">
+			<script>
+				{
+					__sveltekit_13kq845 = {
+						base: "/plan-maison",
+						version: "1798395987187",
+						assets: "/plan-maison",
+						env: null
+					};
+
+					const element = document.currentScript.parentElement;
+
+					import("/plan-maison/_app/env.js").then(({ env }) => {
+						__sveltekit_13kq845.env = env;
+
+						import("/plan-maison/_app/immutable/entry/start.W9C5BHDU.js").then(async (kit) => {
+							kit.init(__sveltekit_13kq845);
+							const app = await import("/plan-maison/_app/immutable/entry/app.5rFxeJzy.js");
+							kit.start(app, element);
+						});
+					});
+				}
+			</script>
+		</div>
+	</body>
+</html>
