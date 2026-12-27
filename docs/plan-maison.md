@@ -11,7 +11,7 @@ npm ci
 npm run maison
 ```
 
-L'éditeur se prépare, puis s'ouvre dans le navigateur sur <http://localhost:47300/editor>. Un raccourci **Plan maison** est aussi créé sur le Bureau : les fois suivantes, un double-clic suffit. La fenêtre de terminal doit rester ouverte pendant l'utilisation ; la fermer arrête l'outil.
+L'éditeur se prépare, puis s'ouvre dans le navigateur sur <http://localhost:47300/editor>. Un raccourci **Plan maison** est aussi créé sur le Bureau : les fois suivantes, un double-clic suffit. La fenêtre de terminal doit rester ouverte pendant l'utilisation ; la fermer arrête l'outil. Après une mise à jour des fichiers, le raccourci ferme lui-même l'ancienne version, prépare la nouvelle et l'ouvre.
 
 L'éditeur rouvre toujours le dernier plan. Utiliser toujours le même navigateur, car c'est lui qui garde les plans ; une copie de chacun est écrite dans `mes-plans/`. Si le dossier est déplacé, relancer une fois le fichier d'installation. Une [version en ligne](en-ligne.md) existe aussi, sans Claude. Les statistiques d'usage d'openPlan3D sont coupées.
 
@@ -117,7 +117,7 @@ Trois clics : **Construire → Ajouter un toit**, choisir la forme, **Terminé**
 - **Toits**, en bas à droite de la 3D, les masque pour voir l'intérieur.
 - Dans « Après », un toit changé ou supprimé est à déposer et le nouveau à créer. Un niveau ajouté au-dessus emporte le toit.
 - **Quantités** donne la surface de couverture, mesurée le long de la pente, débords compris.
-- Pour le modifier plus tard, cliquer de nouveau sur **Ajouter un toit**. Un toit posé avec une version plus ancienne reste tel quel tant qu'on ne le modifie pas.
+- Pour le modifier plus tard, cliquer sur le toit dans la vue 3D, ou sur **Modifier le toit** (en bas à droite de la 3D, ou dans **Construire**). Un toit posé avec une version plus ancienne reste tel quel tant qu'on ne le modifie pas.
 
 Limites : un contour avec à la fois des côtés en biais et un angle rentrant ne peut pas être fermé, l'outil le dit et dessine un toit plat. Il n'y a ni charpente, ni lucarne, ni fenêtre de toit. C'est un dessin : la charpente et les charges sont à voir avec un professionnel.
 

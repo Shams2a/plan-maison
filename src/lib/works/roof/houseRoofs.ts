@@ -52,7 +52,7 @@ export function handRoofs(from: Floor, to: Floor, phase: Phase): void {
   if (from.roofs) from.roofs = left;
 }
 
-export interface ShownRoof extends RoofShell { work?: WorkStatus; walls: RisenWall[] }
+export interface ShownRoof extends RoofShell { id: string; work?: WorkStatus; walls: RisenWall[] }
 /**
  * The roofs drawn on `floor` with the walls that go up to them. `levels` are the storeys shown around it, with their
  * heights: a roof over the whole house also closes the walls of the storeys below.
@@ -65,7 +65,7 @@ export function shownRoofs(floor: Floor, levels: readonly { floor: Floor; elevat
       const higher = levels.filter(other => other.elevation > level.elevation + 1).flatMap(other => standing(other.floor.walls).map(wall => ({ wall, floor: other.elevation - base })));
       return risenWalls(roof, shell.folds, shell.under, standing(level.floor.walls), level.elevation - base, higher);
     }) : [];
-    return { ...shell, ...roof.work && { work: roof.work }, walls };
+    return { id: roof.id, ...shell, ...roof.work && { work: roof.work }, walls };
   });
 }
 

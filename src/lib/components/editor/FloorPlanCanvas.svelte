@@ -29,6 +29,7 @@
   import { hoverForSection, slideCursor } from '$lib/works/section/sectionPlan';
   import { shownFloor, shownProject } from '$lib/works/shownFloor'; import { workPhase } from '$lib/works/phase';
   import { viewOnly, beforeLook } from '$lib/stores/viewOnly';
+  import { chosenRoof, roofOpen } from '$lib/works/roof/roofTool';
   import type { NudgeKey } from '$lib/utils/nudge';
   import { focusInlineEditor } from '$lib/utils/inlineEditorFocus';
   import type { WallSpot } from '$lib/utils/keyboardCursor';
@@ -92,6 +93,7 @@
   onDestroy(resolvedTheme.subscribe((theme) => { palette = canvasPalette(theme); markDirty(); }));
   function getCS(): CanvasState { return { ctx, width, height, zoom, camX, camY, palette, handles: !$viewOnly }; }
   $effect(() => { $viewOnly; markDirty(); });
+  $effect(() => { $roofOpen; $chosenRoof; markDirty(); });
   // North arrow (utils/northArrow.ts): a project-wide symbol on the Text notes layer, moved by its body and turned by its handle.
   let northSelected = false;
   onDestroy(northArrowSelected.subscribe(v => { northSelected = v; markDirty(); }));

@@ -30,9 +30,12 @@ jobs:
           # Without the Node.js of this machine, as on the Mac of someone who has none.
           env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin PLAN_MAISON_NO_OPEN=1 "$HOME/Essai Zoé/Installer sur Mac.command" </dev/null > first.log 2>&1 &
           wait_for || { cat first.log; exit 1; }
-          cat first.log; pkill -f tooling/maison.mjs; sleep 3
+          cat first.log
+          # An update while the editor runs: the launcher closes the old one, builds and starts the new one.
+          touch "$HOME/Essai Zoé/src/app.html"
           env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin PLAN_MAISON_NO_OPEN=1 "$HOME/Desktop/Plan maison.command" </dev/null > second.log 2>&1 &
-          wait_for || { cat second.log; exit 1; }
+          for i in $(seq 240); do grep -q "est ouvert" second.log && break; sleep 2; done
+          wait_for && grep -q "Fermeture de la version" second.log && grep -q "est ouvert" second.log || { cat second.log; exit 1; }
           cat second.log; pkill -f tooling/maison.mjs
       - name: Windows
         if: runner.os == 'Windows'
@@ -52,6 +55,10 @@ jobs:
             Get-Content $log -Encoding utf8; throw "$file did not start the editor"
           }
           Start-AndWait "$folder\Installer sur Windows.bat" "$PWD\first.log"
-          Get-Process node | Stop-Process; Start-Sleep 3
+          # An update while the editor runs: the launcher closes the old one, builds and starts the new one.
+          (Get-Item "$folder\src\app.html").LastWriteTime = Get-Date
           Start-AndWait "$([Environment]::GetFolderPath('Desktop'))\Plan maison.bat" "$PWD\second.log"
+          foreach ($i in 1..240) { if (Select-String -Quiet "est ouvert" "$PWD\second.log" -Encoding utf8) { break }; Start-Sleep 2 }
+          Get-Content "$PWD\second.log" -Encoding utf8
+          if (-not (Select-String -Quiet "Fermeture de la version" "$PWD\second.log" -Encoding utf8) -or -not (Select-String -Quiet "est ouvert" "$PWD\second.log" -Encoding utf8)) { throw "The old editor was not replaced" }
           Get-Process node | Stop-Process

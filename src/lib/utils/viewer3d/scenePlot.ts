@@ -49,7 +49,7 @@ export function buildRoof(floor: Floor, yOffset: number, reference: StackedFloor
   mesh.position.y = yOffset + roof.eaves;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  mesh.userData.roofOfFloor = floor.id;
+  mesh.userData.roofOfFloor = floor.id; mesh.userData.roofId = '';
   if (reference) mesh.userData.stackedFloor = true;
   return mesh;
 }
@@ -66,7 +66,7 @@ export function buildRoofs(root: THREE.Group, entries: readonly { floor: Floor; 
   // With the works in view, the roof to build hides the one it replaces.
   const old = floor.roof === undefined && own.some(roof => roof.work === 'new') ? null : buildRoof(floor, yOffset, reference);
   if (old) root.add(old);
-  const add = (faces: Parameters<typeof fan>[0][], color: THREE.ColorRepresentation, work?: keyof typeof WORK_COLORS) => {
+  const add = (faces: Parameters<typeof fan>[0][], color: THREE.ColorRepresentation, work?: keyof typeof WORK_COLORS, roofId?: string) => {
     if (!faces.length) return;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flatMap(fan), 3));
@@ -74,14 +74,14 @@ export function buildRoofs(root: THREE.Group, entries: readonly { floor: Floor; 
     const material = new THREE.MeshStandardMaterial({ color: reference ? REFERENCE_ROOF_COLOR : work ? WORK_COLORS[work].fill : color, roughness: 0.9, ...(reference ? stackedFloorMaterial(reference) : {}), ...depthOffset(DEPTH_ORDER.slab) });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.y = yOffset; mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData.roofOfFloor = floor.id;
+    mesh.userData.roofOfFloor = floor.id; if (roofId) mesh.userData.roofId = roofId;
     if (reference) mesh.userData.stackedFloor = true;
     root.add(mesh);
   };
   const shown = shownRoofs(floor, entries.map(entry => ({ floor: entry.floor, elevation: entry.yOffset }))), coming = shown.some(({ work }) => work === 'new');
   for (const roof of shown) {
     if (roof.work === 'demolish' && coming) continue;
-    add(shellFaces(roof), ROOF_COLOR, roof.work);
+    add(shellFaces(roof), ROOF_COLOR, roof.work, roof.id);
     const risen = root.children.length;
     for (const { wall, ring, bottom, band } of roof.walls) {
       const low = ring.map((p, i) => ({ x: p.x, y: p.y, z: i === 0 || i === 3 ? bottom[0] : bottom[1] })), high = ring.map(p => ({ x: p.x, y: p.y, z: p.top }));

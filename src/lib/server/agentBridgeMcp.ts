@@ -4,7 +4,7 @@ import { PlanFileError, readPlanFile } from './planFile';
 import type { PlanPicture } from '$lib/works/viewPlan';
 
 /** MCP server (streamable HTTP, stateless) for the local agent bridge: read and edit the project open in the editor. */
-export const BRIDGE_MCP_SERVER_INFO = { name: 'openplan3d-local', version: '0.1.0' };
+export const BRIDGE_MCP_SERVER_INFO = { name: 'openplan3d-local', version: process.env.PLAN_MAISON_BUILD || '0.1.0' };
 export const BRIDGE_MCP_INSTRUCTIONS =
   'Edits the floor plan open in a local OpenPlan3D editor tab, live. Lengths are CENTIMETRES in plan coordinates (x right, ' +
   'y down), angles degrees clockwise. Elements are addressed by id (list_elements / get_project). Each edit_project call is ' +

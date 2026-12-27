@@ -2,6 +2,7 @@ import { derived, get, writable } from 'svelte/store';
 import type { PlanRoof, Point } from '$lib/models/types';
 import { addRoof, beginUndoGroup, chooseTool, currentProject, endUndoGroup, raiseRoof, removeRoof, selectedElementId, selectedElementIds, selectedRoomId, selectedTool, setActiveFloor, updateRoof, viewMode } from '$lib/stores/project';
 import { roofsShown } from '$lib/stores/roofView';
+import { viewOnly } from '$lib/stores/viewOnly';
 import { eavesHeight } from '$lib/utils/roofGeometry';
 import { workPhase } from '../phase';
 import { houseRoofs, levelsAt, openZones, type HouseRoof } from './houseRoofs';
@@ -63,6 +64,15 @@ export function openRoof(): void {
   const id = get(chosenId);
   chooseRoof(get(roofList).find(item => item.roof.id === id)?.roof.id ?? get(roofList)[0].roof.id);
   show3d();
+}
+
+/** Open the bar on a roof that is there, and change nothing. */
+export function editRoof(id?: string): void {
+  if (get(viewOnly) || !get(roofList).length) return;
+  chooseTool('select');
+  selectedElementId.set(null); selectedElementIds.set(new Set()); selectedRoomId.set(null);
+  chooseRoof(get(roofList).find(item => item.roof.id === id)?.roof.id ?? get(chosenRoof)!.roof.id);
+  roofOpen.set(true);
 }
 
 /** One more roof: over the next part of the house without one, else drawn by hand. */

@@ -61,7 +61,7 @@
   import SavedViewsPanel from './SavedViewsPanel.svelte';
   import FurniturePicker from './FurniturePicker.svelte';
   import { roofsShown } from '$lib/stores/roofView';
-  import { roofOpen } from '$lib/works/roof/roofTool';
+  import { editRoof, roofOpen } from '$lib/works/roof/roofTool';
   import RoofToggle from './RoofToggle.svelte'; import { buildPlotScene, buildRoofs } from '$lib/utils/viewer3d/scenePlot';
   import type { SavedViewHost } from '$lib/utils/viewer3d/savedViewCamera';
 
@@ -659,12 +659,16 @@
       pointerDownPos = { x: e.clientX, y: e.clientY };
     });
     renderer.domElement.addEventListener('pointerup', (e) => {
-      // Only select in edit mode, and only if mouse didn't move much (not a drag/orbit)
-      if (!editMode) return;
       const dx = e.clientX - pointerDownPos.x;
       const dy = e.clientY - pointerDownPos.y;
       if (Math.hypot(dx, dy) > 5) return;
       if (walkthroughMode) return;
+      // A click on the roof opens what sets it, in edit mode or not. The rest is only selected in edit mode.
+      if (!cameraPlacementMode && !furniturePlacementMode && e.button === 0) {
+        const roof = roofUnder(e);
+        if (roof !== null) { editRoof(roof); return; }
+      }
+      if (!editMode) return;
 
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -789,7 +793,8 @@
       }
 
       if (!editMode) {
-        if (hoveredMesh) { hoveredMesh = null; renderer.domElement.style.cursor = ''; }
+        hoveredMesh = null;
+        if (!e.buttons && !walkthroughMode) renderer.domElement.style.cursor = !$viewOnly && roofUnder(e) !== null ? 'pointer' : '';
         return;
       }
       renderer.domElement.style.cursor = 'pointer';
@@ -877,6 +882,15 @@
     removeGhostPreview();
     selectedElementId.set(null);
   });
+
+  /** The roof under the pointer when nothing stands in front of it, or null. */
+  function roofUnder(e: MouseEvent): string | null {
+    if (!get(roofsShown)) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(mouse, camera);
+    return raycaster.intersectObjects(wallGroup.children, true).find(hit => !(hit.object instanceof THREE.Sprite))?.object.userData.roofId ?? null;
+  }
 
   /** The nearest selectable element along the raycaster's current ray (labels are looked through). */
   function pickAlongRay() {

@@ -3,7 +3,7 @@
   import { importChoices, openPdf, placeSheet, resetPdfImport } from '$lib/works/planImport';
   import { w } from '$lib/works/messages';
   import { openSections } from '$lib/works/section/sectionTool';
-  import { openRoof, roofDraft, roofOpen } from '$lib/works/roof/roofTool';
+  import { openRoof, roofDraft, roofList, roofOpen } from '$lib/works/roof/roofTool';
   import { pipesShown } from '$lib/works/pipes/pipeTool';
   import { t } from '$lib/i18n';
   import { roomPresetLabels, roomTemplateLabels } from '$lib/i18n/roomLabels';
@@ -351,8 +351,8 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12 12 4l10 8"/><path d="M5 10v10h14V10"/></svg>
           </div>
           <div class="text-left">
-            <div class="font-medium">{$w('roofAdd')}</div>
-            <div class="text-xs text-gray-400">{$w('roofAddHelp')}</div>
+            <div class="font-medium">{$w($roofList.length ? 'roofEdit' : 'roofAdd')}</div>
+            <div class="text-xs text-gray-400">{$w($roofList.length ? 'roofEditHelp' : 'roofAddHelp')}</div>
           </div>
         </button>
 

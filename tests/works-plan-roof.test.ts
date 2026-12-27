@@ -14,7 +14,7 @@ import { heightOn, pitchForRidge, ridgeHeight, roofShell, shellArea } from '$lib
 import { roofZones, wholeHouse } from '$lib/works/roof/roofOutline';
 import { legacyRoof, lowHeights, moveLow, newRoof, presetOf, ROOF_PRESETS, turnRoof, withPreset } from '$lib/works/roof/roofShapes';
 import { belowRoof } from '$lib/works/roof/roofTrim';
-import { anotherRoof, chosenRoof, coverHouse, openRoof, roofList, uncovered } from '$lib/works/roof/roofTool';
+import { anotherRoof, chosenRoof, coverHouse, editRoof, openRoof, roofList, roofOpen, uncovered } from '$lib/works/roof/roofTool';
 
 const P = (list: number[][]): Point[] => list.map(([x, y]) => ({ x, y }));
 const BOX = P([[0, 0], [800, 0], [800, 500], [0, 500]]);
@@ -71,6 +71,14 @@ describe('a house', () => {
     expect(Math.min(...made.points.map(p => p.x))).toBeCloseTo(-half); expect(Math.max(...made.points.map(p => p.x))).toBeCloseTo(1000 + half);
     openRoof(); expect(floor().roofs).toHaveLength(1);
     undo(); expect(floor().roofs ?? []).toEqual([]);
+  });
+
+  it('opens its settings again on the roof that was clicked, and changes nothing', () => {
+    roofOpen.set(false); editRoof(); expect(get(roofOpen)).toBe(false);
+    walls(BOX); openRoof(); roofOpen.set(false);
+    addFloor(undefined, 'empty'); walls(BOX.slice().map(p => ({ x: p.x, y: p.y })));
+    const id = floor(0).roofs![0].id, before = JSON.stringify(project().floors);
+    editRoof(id); expect(get(roofOpen)).toBe(true); expect(get(chosenRoof)!.roof.id).toBe(id); expect(JSON.stringify(project().floors)).toBe(before);
   });
 
   it('keeps an older roof as it is until it is changed, and then in the same place', () => {
