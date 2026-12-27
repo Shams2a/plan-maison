@@ -12,7 +12,7 @@ Un éditeur gratuit pour dessiner sa maison, la voir en 3D et préparer des trav
 - **Partir d'un plan** : un PDF d'architecte est lu directement, avec ses murs, ses portes et ses fenêtres. Un scan ou une photo est tracé par Claude.
 - **Partir d'un scan LiDAR** d'iPhone (fichier RoomPlan), ou dessiner soi-même.
 - **Préparer des travaux** : passer d'Avant à Après, voir ce qui est à démolir en jaune et à créer en rouge, avec les quantités.
-- **Compléter la maison** : étages, escaliers, dalles, toit, plomberie, meubles et plans de coupe.
+- **Compléter la maison** : étages, escaliers, dalles, toits, plomberie, meubles et plans de coupe.
 - **Demander à Claude** de modifier le plan avec une phrase.
 
 ## Essayer en ligne, sans rien installer

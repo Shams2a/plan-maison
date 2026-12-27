@@ -264,6 +264,27 @@ export interface Pipe {
   work?: 'demolish' | 'new';
 }
 
+/** What stands at a side of a roof: the low edge with its gutter, a wall that goes up to the roof, or the wall of a higher part of the house. */
+export type RoofEdge = 'eave' | 'gable' | 'wall';
+/** A roof on an outline of its own, at a height of its own. The slopes follow from its edges. */
+export interface PlanRoof {
+  id: string;
+  /** The outer face of the walls it stands on; the overhang comes on top. */
+  points: Point[];
+  /** One for each side, from point i to the next. */
+  edges: RoofEdge[];
+  /** Slope in degrees; 0 is a flat roof. A mansard's is its steep lower part. */
+  pitch: number;
+  /** Where the underside meets the outline at its low edges, in cm above the storey's floor surface. */
+  z: number;
+  /** In cm. None against a wall. */
+  overhang: number;
+  /** Gables cut off by a small hip, or slopes in two parts. */
+  style?: 'halfHip' | 'mansard';
+  /** Works status, as for walls. */
+  work?: 'demolish' | 'new';
+}
+
 export type SlabKind = 'ground' | 'floor' | 'mezzanine' | 'terrace' | 'void';
 /**
  * A floor slab drawn on the plan, or a `void`: the hole cut for a stair or a double height. A void opens the slabs whose
@@ -318,6 +339,8 @@ export interface Floor {
    * shown in 3D only, and read forgivingly (utils/plotSite.ts): whatever the field holds is kept as written.
    */
   roof?: unknown;
+  /** Web editor only: roofs with their own outline and height (src/lib/works/roof/planRoof.ts). Absent when none was made. */
+  roofs?: PlanRoof[];
   /** Web editor only: the roof the works take away or replace (src/lib/works/roof/roof.ts). */
   roofBefore?: unknown;
 }

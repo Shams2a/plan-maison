@@ -9,6 +9,7 @@ import { floorAtPhase, openingWork, projectAtPhase, type WorkPhase, type WorkSta
 import { worksFloor } from './worksFloor';
 import { hasRoofWorks } from './roof/roof';
 import { roofArea, roofParts } from './roof/roofParts';
+import { roofsArea } from './roof/houseRoofs';
 import { slabQuantities, type SlabQuantity } from './slabs/slabs';
 import { openingOutlines, slabOpenings } from '$lib/utils/stairOpenings';
 import { floorsOfBuilding } from '$lib/utils/buildings';
@@ -99,7 +100,8 @@ function floorArea(project: Project, floorId: string, phase: WorkPhase): { area:
 function roofQuantities(floor: Floor): FloorQuantities['roof'] {
   const area = (shown: Floor) => roofParts(shown).reduce((sum, part) => sum + roofArea(part.solid) / 1e4, 0);
   const before = area(floorAtPhase(floor, 'before')), after = area(floorAtPhase(floor, 'after')), changes = hasRoofWorks(floor);
-  return { before, after, demolished: changes ? before : 0, built: changes ? after : 0 };
+  return { before: before + roofsArea(floorAtPhase(floor, 'before')), after: after + roofsArea(floorAtPhase(floor, 'after')),
+    demolished: (changes ? before : 0) + roofsArea(floor, 'demolish'), built: (changes ? after : 0) + roofsArea(floor, 'new') };
 }
 
 function floorQuantities(project: Project, source: Floor): Omit<WorkTotals, 'pipes' | 'slabs'> {
@@ -142,6 +144,7 @@ export function listWorks(project: Project) {
       ...floor.walls.filter(wall => wall.work).map(wall => ({ floorId: floor.id, kind: 'wall', id: wall.id, work: wall.work! })),
       ...(['stairs', 'columns'] as const).flatMap(key => (floor[key] ?? []).filter(item => item.work).map(item => ({ floorId: floor.id, kind: key.slice(0, -1), id: item.id, work: item.work! }))),
       ...roofParts(floor).filter(part => part.work).map(part => ({ floorId: floor.id, kind: 'roof', id: floor.id, work: part.work! })),
+      ...(floor.roofs ?? []).filter(roof => roof.work).map(roof => ({ floorId: floor.id, kind: 'roof', id: roof.id, work: roof.work! })),
       ...(floor.slabs ?? []).filter(slab => slab.work).map(slab => ({ floorId: floor.id, kind: slab.kind === 'void' ? 'void' : 'slab', id: slab.id, work: slab.work! })),
       ...(floor.pipes ?? []).filter(pipe => pipe.work).map(pipe => ({ floorId: floor.id, kind: 'pipe', id: pipe.id, work: pipe.work! })),
       ...(['doors', 'windows'] as const).flatMap(key => (floor[key] as (Door | Window)[]).flatMap(item => {

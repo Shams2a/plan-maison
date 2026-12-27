@@ -18,7 +18,7 @@ export type AgentOp =
   | { op: 'updateFloor'; floorId: string; set: Record<string, unknown> };
 
 export const ELEMENT_COLLECTIONS = ['walls', 'doors', 'windows', 'furniture', 'stairs', 'columns', 'rooms', 'guides',
-  'measurements', 'annotations', 'textAnnotations', 'entourage', 'pipes', 'slabs'] as const;
+  'measurements', 'annotations', 'textAnnotations', 'entourage', 'pipes', 'slabs', 'roofs'] as const;
 export type ElementCollection = typeof ELEMENT_COLLECTIONS[number];
 /** Floor fields an agent may change; geometry lives in the element lists. */
 const FLOOR_FIELDS = new Set(['name', 'level', 'elevation', 'slabThickness', 'roof']);
@@ -48,7 +48,7 @@ export function applyAgentOps(project: Project, ops: AgentOp[]): { project: Proj
       const found = findElement(next, String(op.id));
       if (!found) throw new AgentOpError(`${where}: no element with id "${op.id}".`);
       if (!op.set || typeof op.set !== 'object' || 'id' in op.set) throw new AgentOpError(`${where}: "set" must be an object of fields (not "id").`);
-      if ('work' in op.set && !['walls', 'doors', 'windows', 'pipes', 'slabs', 'stairs', 'columns'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors, windows, pipes, slabs, stairs and columns have a works status.`);
+      if ('work' in op.set && !['walls', 'doors', 'windows', 'pipes', 'slabs', 'roofs', 'stairs', 'columns'].includes(found.collection)) throw new AgentOpError(`${where}: only walls, doors, windows, pipes, slabs, roofs, stairs and columns have a works status.`);
       // null removes an optional field (e.g. a width override); everything else replaces the field
       const item = { ...found.item };
       for (const [k, v] of Object.entries(op.set)) { if (v === null) delete item[k]; else item[k] = v; }

@@ -210,6 +210,18 @@ export function readProject(value: unknown): Project {
       strings(item, ['material'], path);
       if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
     });
+    if (floor.roofs !== undefined) elements('roofs', (item, path) => {
+      if (!Array.isArray(item.points) || item.points.length < 3) fail(`${path}.points`, 'must have at least three points');
+      for (const [i, p] of item.points.entries()) point(p, `${path}.points[${i}]`);
+      defaults(item, { edges: item.points.map(() => 'eave'), pitch: 35, z: 250, overhang: 30 });
+      if (!Array.isArray(item.edges) || item.edges.length !== item.points.length) fail(`${path}.edges`, 'must have one entry for each point');
+      for (const [i, edge] of item.edges.entries()) choice(edge, ['eave', 'gable', 'wall'], `${path}.edges[${i}]`);
+      number(item.pitch, `${path}.pitch`); number(item.z, `${path}.z`); number(item.overhang, `${path}.overhang`);
+      if (item.pitch < 0 || item.pitch > 80) fail(`${path}.pitch`, 'must be between 0 and 80');
+      if (item.overhang < 0 || item.overhang > 500) fail(`${path}.overhang`, 'must be between 0 and 500');
+      if (item.style !== undefined) choice(item.style, ['halfHip', 'mansard'], `${path}.style`);
+      if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
+    });
     if (floor.slabs !== undefined) elements('slabs', (item, path) => {
       choice(item.kind, [...SLAB_KINDS], `${path}.kind`);
       const usual = SLAB_DEFAULTS[item.kind as SlabKind];

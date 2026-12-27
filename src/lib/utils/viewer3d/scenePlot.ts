@@ -8,6 +8,8 @@ import { DEPTH_ORDER, depthOffset } from '$lib/utils/depthOrder';
 import { plotBoundary } from '$lib/utils/plotSite';
 import { WORK_COLORS } from '$lib/works/status';
 import { roofParts } from '$lib/works/roof/roofParts';
+import { shownRoofs } from '$lib/works/roof/houseRoofs';
+import { shellFaces } from '$lib/works/roof/planRoof';
 import { roofTriangles } from '$lib/utils/roofGeometry';
 import { roofsShown } from '$lib/stores/roofView';
 import { WALL_THICKNESS } from './sceneWalls';
@@ -17,6 +19,8 @@ export const ROOF_COLOR = 0x9a6b58;
 /** A roof over a floor drawn as reference (every floor but the active one) is grey, like that floor's walls. */
 export const REFERENCE_ROOF_COLOR = 0xb5b1aa;
 /** The plot boundary: a dark slate line, drawn at its own colour whatever the light. */
+/** Walls that go up to a roof, where their own colour is only the plan's. */
+const RISEN_WALL_COLOR = 0xd4cfc9, PLAN_COLORS = ['#cccccc', '#888888', '#444444', '#404040'];
 export const PLOT_BOUNDARY_COLOR = 0x334155;
 /** Centimetres above ground level (height 0): clear of the ground and the site floor under the plan. */
 export const PLOT_BOUNDARY_HEIGHT = 3;
@@ -49,6 +53,41 @@ export function buildRoof(floor: Floor, yOffset: number, reference: StackedFloor
   return mesh;
 }
 
+/** A flat convex face as triangles for the scene's axes (plan x, height, plan y), seen from the side it is wound for. */
+const fan = (face: readonly { x: number; y: number; z: number }[]) => face.slice(2).flatMap((p, i) => [face[0], p, face[i + 1]].flatMap(({ x, y, z }) => [x, z, y]));
+
+/**
+ * Every roof of `floor`, however it was written, with the walls that go up to those on an outline of their own.
+ * `entries` are the storeys around it. The look follows `buildRoof`.
+ */
+export function buildRoofs(root: THREE.Group, entries: readonly { floor: Floor; yOffset: number }[], floor: Floor, reference: StackedFloorsStyle | null): void {
+  const yOffset = entries.find(entry => entry.floor.id === floor.id)?.yOffset ?? 0, own = floor.roofs ?? [];
+  // With the works in view, the roof to build hides the one it replaces.
+  const old = floor.roof === undefined && own.some(roof => roof.work === 'new') ? null : buildRoof(floor, yOffset, reference);
+  if (old) root.add(old);
+  const add = (faces: Parameters<typeof fan>[0][], color: THREE.ColorRepresentation, work?: keyof typeof WORK_COLORS) => {
+    if (!faces.length) return;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flatMap(fan), 3));
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshStandardMaterial({ color: reference ? REFERENCE_ROOF_COLOR : work ? WORK_COLORS[work].fill : color, roughness: 0.9, ...(reference ? stackedFloorMaterial(reference) : {}), ...depthOffset(DEPTH_ORDER.slab) });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = yOffset; mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.roofOfFloor = floor.id;
+    if (reference) mesh.userData.stackedFloor = true;
+    root.add(mesh);
+  };
+  const shown = shownRoofs(floor, entries.map(entry => ({ floor: entry.floor, elevation: entry.yOffset }))), coming = shown.some(({ work }) => work === 'new');
+  for (const roof of shown) {
+    if (roof.work === 'demolish' && coming) continue;
+    add(shellFaces(roof), ROOF_COLOR, roof.work);
+    for (const { wall, ring, bottom } of roof.walls) {
+      const low = ring.map((p, i) => ({ x: p.x, y: p.y, z: i === 0 || i === 3 ? bottom[0] : bottom[1] })), high = ring.map(p => ({ x: p.x, y: p.y, z: p.top }));
+      add([...ring.map((_, i) => { const next = (i + 1) % 4; return [low[i], low[next], high[next], high[i]]; }), high], wall.exteriorColor || (wall.color && !PLAN_COLORS.includes(wall.color.toLowerCase()) ? wall.color : RISEN_WALL_COLOR), roof.work ?? wall.work);
+    }
+  }
+}
+
 /** The plot boundary as a closed dashed line just above the ground, or null without one. It answers no ray: nothing can be picked through or on it. */
 export function buildPlotBoundary(boundary: readonly Point[] | null): THREE.Line | null {
   if (!boundary) return null;
@@ -69,9 +108,8 @@ export function buildPlotBoundary(boundary: readonly Point[] | null): THREE.Line
  */
 export function buildPlotScene(root: THREE.Group, project: Project, entries: readonly { floor: Floor; yOffset: number }[],
   activeFloorId: string, style: StackedFloorsStyle, withRoofs = get(roofsShown)) {
-  if (withRoofs) for (const { floor, yOffset } of entries) {
-    const roof = buildRoof(floor, yOffset, floor.id === activeFloorId ? null : style);
-    if (roof) root.add(roof);
+  if (withRoofs) for (const { floor } of entries) {
+    buildRoofs(root, entries, floor, floor.id === activeFloorId ? null : style);
   }
   const boundary = buildPlotBoundary(plotBoundary(project));
   if (boundary) root.add(boundary);

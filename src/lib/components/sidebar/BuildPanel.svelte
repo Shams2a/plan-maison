@@ -3,7 +3,7 @@
   import { importChoices, openPdf, placeSheet, resetPdfImport } from '$lib/works/planImport';
   import { w } from '$lib/works/messages';
   import { openSections } from '$lib/works/section/sectionTool';
-  import { openRoof, roofOpen } from '$lib/works/roof/roofTool';
+  import { openRoof, roofDraft, roofOpen } from '$lib/works/roof/roofTool';
   import { pipesShown } from '$lib/works/pipes/pipeTool';
   import { t } from '$lib/i18n';
   import { roomPresetLabels, roomTemplateLabels } from '$lib/i18n/roomLabels';
@@ -61,6 +61,7 @@
 
   let currentTool = $state<Tool>('select');
   onDestroy(selectedTool.subscribe((t) => { currentTool = t; }));
+  const slabTool = $derived(currentTool === 'slab' && !$roofDraft);
 
   function onPresetClick(presetId: string, templateName?: string) {
     const preset = roomPresets.find(p => p.id === presetId);
@@ -319,11 +320,11 @@
           </div>
         </button>
 
-        <button type="button" aria-pressed={currentTool === 'slab'}
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {currentTool === 'slab' ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}"
-          onclick={() => setTool('slab')}
+        <button type="button" aria-pressed={slabTool}
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {slabTool ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}"
+          onclick={() => { roofOpen.set(false); roofDraft.set(false); setTool('slab'); }}
         >
-          <div class="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center {currentTool === 'slab' ? 'bg-blue-100' : ''}">
+          <div class="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center {slabTool ? 'bg-blue-100' : ''}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5 2 10l10 5 10-5z"/><path d="M2 10v4l10 5 10-5v-4"/></svg>
           </div>
           <div class="text-left">
@@ -345,7 +346,7 @@
           </div>
         </button>
 
-        <button type="button" aria-pressed={$roofOpen} class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {$roofOpen ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}" onclick={openRoof}>
+        <button type="button" aria-pressed={$roofOpen} class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {$roofOpen ? 'bg-blue-50 text-slate-800 ring-1 ring-blue-200' : 'hover:bg-gray-50 text-gray-700'}" onclick={() => openRoof()}>
           <div class="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center {$roofOpen ? 'bg-blue-100' : ''}">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12 12 4l10 8"/><path d="M5 10v10h14V10"/></svg>
           </div>

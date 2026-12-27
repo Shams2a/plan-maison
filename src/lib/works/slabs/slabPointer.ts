@@ -4,6 +4,7 @@ import { addSlab, beginUndoGroup, chooseTool, endUndoGroup, selectedElementId, s
 import type { Editor2D } from '$lib/utils/editor2d/context';
 import { applyTypedWallLength, magneticSnap, snapWallEndPoint, typedWallLengthCm } from '$lib/utils/editor2d/snapping';
 import { SLAB_DEFAULTS, slabAt, slabOutlineArea, voidLevel } from './slabs';
+import { finishRoofDraft, roofDraft } from '../roof/roofTool';
 import { draftCorners, setDraftCorners, slabKind } from './slabTool';
 
 const HANDLE_PX = 9, CLOSE = 20;
@@ -28,6 +29,7 @@ export function closeSlab(ed: Editor2D): void {
   const points = draftCorners(ed), kind = get(slabKind);
   if (points.length < 3 || slabOutlineArea(points) < MIN_AREA) return;
   stop(ed);
+  if (get(roofDraft)) { finishRoofDraft(points); return; }
   const usual = SLAB_DEFAULTS[kind], id = addSlab({ kind, points, ...usual, ...kind === 'void' && { z: voidLevel(points, ed.currentFloor?.slabs) } });
   chooseTool('select');
   selectedRoomId.set(null); selectedElementIds.set(new Set()); selectedElementId.set(id);

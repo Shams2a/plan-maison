@@ -104,15 +104,20 @@ En 3D, les tuyaux fins sont grossis pour rester visibles, et se devinent à trav
 
 ## Ajouter un toit
 
-**Construire → Ajouter un toit** pose un toit à deux pans sur le dernier niveau et ouvre la 3D.
+Trois clics : **Construire → Ajouter un toit**, choisir la forme, **Terminé**. Le contour des murs extérieurs, la hauteur et les bords sont remplis tout seuls, et la 3D s'ouvre aussitôt. Les maisons en L ou en T sont prises en compte.
 
-- Choisir la forme : 2 pans, 4 pans, 1 pan, plat, demi-croupe ou mansardé. Régler la pente et le débord, et tourner le faîtage.
-- **Toits**, en bas à droite de la 3D, le masque pour voir l'intérieur.
+- **Formes** : 2 pans, 4 pans, 1 pan, plat, demi-croupe, mansardé.
+- **Hauteurs** : bas du toit, faîtage, pente et débord se tapent dans la barre. La pente suit le faîtage, et l'inverse. Dans un **plan de coupe**, glisser le point bleu du bas du toit ou celui du faîtage.
+- **Plusieurs toits** : **+ Un autre toit** couvre la partie suivante de la maison, par exemple une extension plus basse, posée contre le mur. Quand tout est couvert, il permet de tracer un contour à la main, angle par angle.
+- **Mezzanine** : un seul toit couvre la mezzanine et le vide à côté. Si la mezzanine est dessinée comme un niveau, **Couvrir toute la maison** étend le toit et fait monter les murs du dessous. La coupe donne la hauteur libre et colore les zones sous 1,80 m.
+- **Régler les bords**, pour les cas particuliers : sur le plan, un clic sur un bord le change (gouttière, pignon, contre un mur), un glissé le déplace.
+- Déplacer un mur extérieur déplace le bord du toit posé dessus.
+- **Toits**, en bas à droite de la 3D, les masque pour voir l'intérieur.
 - Dans « Après », un toit changé ou supprimé est à déposer et le nouveau à créer. Un niveau ajouté au-dessus emporte le toit.
-- **Quantités** donne la surface de couverture, mesurée le long de la pente, débords compris. Le toit apparaît aussi dans les coupes.
-- Pour le modifier plus tard, cliquer de nouveau sur **Ajouter un toit**.
+- **Quantités** donne la surface de couverture, mesurée le long de la pente, débords compris.
+- Pour le modifier plus tard, cliquer de nouveau sur **Ajouter un toit**. Un toit posé avec une version plus ancienne reste tel quel tant qu'on ne le modifie pas.
 
-Il couvre le rectangle autour des murs : une maison en L reçoit un seul toit rectangulaire. Il n'y a ni charpente, ni lucarne, ni fenêtre de toit. Agrandir la maison dans « Après » change la surface de toit après travaux, mais ne met rien à déposer ou à créer tant que le toit lui-même n'est pas modifié.
+Limites : un contour avec à la fois des côtés en biais et un angle rentrant ne peut pas être fermé, l'outil le dit et dessine un toit plat. Il n'y a ni charpente, ni lucarne, ni fenêtre de toit. C'est un dessin : la charpente et les charges sont à voir avec un professionnel.
 
 ## Voir la maison en coupe
 

@@ -1,63 +1,83 @@
 <script lang="ts">
-  import { currentProject, setRoof } from '$lib/stores/project';
-  import { ridgeAxis, roofFootprint } from '$lib/utils/roofGeometry';
-  import { RIDGE_SHAPES, roofOf, type RoofShape, type RoofSpec } from '$lib/utils/plotSite';
+  import { locale } from '$lib/i18n';
+  import { currentProject, removeRoof, selectedTool, viewMode } from '$lib/stores/project';
+  import { projectSettings } from '$lib/stores/settings';
+  import type { PlanRoof } from '$lib/models/types';
   import { w } from '../messages';
-  import { workPhase } from '../phase';
-  import { floorAtPhase } from '../status';
-  import { NEW_ROOF, OFFERED_SHAPES, USUAL_PITCH } from './roof';
-  import { roofFloor } from './roofParts';
-  import { roofOpen } from './roofTool';
+  import { pitchForRidge, ridgeHeight, roofShell, ROOF_THICKNESS } from './planRoof';
+  import { canTurn, presetEdges, presetOf, ROOF_PRESETS, turnRoof, withPreset, type RoofPreset } from './roofShapes';
+  import { anotherRoof, chooseRoof, chosenRoof, coverHouse, drawRoof, roofDraft, roofList, roofOpen, setRoofPlan, wholeOutline } from './roofTool';
 
-  const phase = $derived($workPhase === 'before' ? 'before' : 'after');
-  const source = $derived($currentProject && roofFloor($currentProject, $currentProject.activeFloorId, phase));
-  // An edit changes the floor in place: read it again whenever the project says it changed.
-  const roof = $derived($currentProject && source ? roofOf(floorAtPhase(source, phase)) : null);
-  const shapes = $derived(roof && !OFFERED_SHAPES.includes(roof.shape) ? [...OFFERED_SHAPES, roof.shape] : OFFERED_SHAPES);
+  const item = $derived($chosenRoof), roof = $derived(item?.roof ?? null), shell = $derived(roof && roofShell(roof)), preset = $derived(roof && presetOf(roof));
+  const inch = $derived($projectSettings.units === 'imperial' ? 2.54 : 1), unit = $derived(inch === 1 ? 'cm' : 'in');
+  const shown = (cm: number) => Math.round(cm / inch);
+  const whole = $derived.by(() => { void $currentProject; return wholeOutline(item); });
+  const drawing = $derived($roofDraft && $selectedTool === 'slab');
 
-  function set(change: Partial<RoofSpec>) { if (source) setRoof(source.id, { ...roof ?? NEW_ROOF, ...change }); }
-  function choose(shape: RoofShape) {
-    if (shape === roof?.shape) return;
-    // Two and four slopes share a slope; the others have their own usual one.
-    const alike = roof && USUAL_PITCH[shape] === USUAL_PITCH[roof.shape];
-    set({ shape, pitch: alike ? roof.pitch : USUAL_PITCH[shape] ?? 0 });
+  function set(updates: Partial<Omit<PlanRoof, 'id'>>) { if (item) setRoofPlan(item, updates); }
+  function choose(next: RoofPreset) {
+    if (!roof || next === preset) return;
+    const { edges, pitch, style } = withPreset(roof, next);
+    set({ edges, pitch, style });
   }
-  function turn() {
-    const rect = source && roof && roofFootprint(floorAtPhase(source, phase).walls, roof.overhang);
-    if (rect) set({ ridge: ridgeAxis(roof!, rect) === 'x' ? 'y' : 'x' });
+  function number(event: Event, value: number, low: number, high: number, apply: (value: number) => void) {
+    const input = event.currentTarget as HTMLInputElement, typed = input.valueAsNumber;
+    if (Number.isFinite(typed) && typed !== value) apply(Math.min(high, Math.max(low, typed)));
+    input.value = String(value);
   }
-  function number(event: Event, key: 'pitch' | 'overhang', low: number, high: number) {
-    const input = event.currentTarget as HTMLInputElement, value = input.valueAsNumber;
-    if (Number.isFinite(value)) set({ [key]: Math.min(high, Math.max(low, value)) });
-    input.value = String(roof?.[key] ?? '');
+  function setRidge(cm: number) {
+    const pitch = roof && pitchForRidge(roof, cm - ROOF_THICKNESS);
+    if (pitch) set({ pitch });
   }
-  function remove() { if (source) setRoof(source.id, null); roofOpen.set(false); }
+  function cover() { if (item && whole) coverHouse(item, whole, presetEdges(preset && preset !== 'shed' ? preset : 'gable', whole)); }
+  function done() { roofOpen.set(false); if ($roofDraft) selectedTool.set('select'); }
+  const plain = 'rounded-full px-2.5 py-1.5 hover:bg-gray-100', field = 'w-16 rounded border border-gray-200 px-1 py-1';
+  const local = (value: number) => $locale === 'fr' ? String(value).replace('.', ',') : String(value);
 </script>
 
 <div data-roof-bar class="pointer-events-auto max-w-full rounded-2xl border border-gray-200 bg-white p-1 text-xs text-gray-700 shadow-md">
-  {#if !source}
-    <p class="m-0 flex items-center gap-2 px-2 py-1">{$w('roofNoWalls')}
-      <button type="button" class="rounded-full px-3 py-1.5 text-gray-600 hover:bg-gray-100" onclick={() => roofOpen.set(false)}>{$w('close')}</button></p>
+  {#if drawing}
+    <p class="m-0 flex items-center gap-2 px-2 py-1">{$w('roofDrawHint')}<button type="button" class="{plain} text-gray-600" onclick={done}>{$w('close')}</button></p>
+  {:else if !item || !roof || !shell}
+    <p class="m-0 flex flex-wrap items-center gap-1 px-2 py-1">{$w('roofNoWalls')}
+      <button type="button" class="{plain} font-semibold" onclick={drawRoof}>{$w('roofDraw')}</button>
+      <button type="button" class="{plain} text-gray-600" onclick={done}>{$w('close')}</button></p>
   {:else}
-    <div role="group" aria-label={$w('roof')} class="flex flex-wrap items-center justify-center">
-      {#each shapes as shape (shape)}
-        <button type="button" aria-pressed={roof?.shape === shape} onclick={() => choose(shape)}
-          class="rounded-full px-2.5 py-1.5 font-semibold {roof?.shape === shape ? 'bg-slate-700 text-white' : 'hover:bg-gray-100'}">{$w(`shape_${shape}`)}</button>
+    {#if $roofList.length > 1}
+      <div role="group" aria-label={$w('roof')} class="mb-1 flex flex-wrap items-center justify-center gap-0.5 border-b border-gray-100 pb-1">
+        {#each $roofList as entry, i (entry.roof.id)}
+          <button type="button" aria-pressed={entry.roof.id === roof.id} onclick={() => chooseRoof(entry.roof.id)}
+            class="rounded-full px-2.5 py-1 {entry.roof.id === roof.id ? 'bg-blue-100 font-semibold text-blue-800' : 'hover:bg-gray-100'}">{$w('roofOne').replace('{n}', String(i + 1))}</button>
+        {/each}
+      </div>
+    {/if}
+    <div role="group" aria-label={$w('roofShape')} class="flex flex-wrap items-center justify-center">
+      {#each ROOF_PRESETS as shape (shape)}
+        <button type="button" aria-pressed={preset === shape} onclick={() => choose(shape)}
+          class="rounded-full px-2.5 py-1.5 font-semibold {preset === shape ? 'bg-slate-700 text-white' : 'hover:bg-gray-100'}">{$w(`shape_${shape}`)}</button>
       {/each}
+      {#if !preset}<span class="rounded-full bg-slate-700 px-2.5 py-1.5 font-semibold text-white">{$w('roofCustom')}</span>{/if}
     </div>
-    <div class="flex flex-wrap items-center justify-center gap-1">
-      {#if roof && roof.shape !== 'flat'}
-        <label class="flex items-center gap-1 px-1">{$w('roofPitch')}
-          <input type="number" min="1" max="80" step="1" value={roof.pitch} onchange={(event) => number(event, 'pitch', 1, 80)} class="w-14 rounded border border-gray-200 px-1 py-1" />°</label>
+    {#if $viewMode !== '2d'}<div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-1">
+      <label class="flex items-center gap-1">{$w('roofLow')}
+        <input type="number" step="1" value={shown(roof.z)} onchange={event => number(event, shown(roof.z), -1000, 3000, value => set({ z: value * inch }))} class={field} />{unit}</label>
+      {#if preset !== 'flat'}
+        {#if roof.style !== 'mansard'}<label class="flex items-center gap-1">{$w('roofRidge')}
+          <input type="number" step="1" value={shown(ridgeHeight(shell) + ROOF_THICKNESS)} onchange={event => number(event, shown(ridgeHeight(shell) + ROOF_THICKNESS), -1000, 5000, value => setRidge(value * inch))} class={field} />{unit}</label>{/if}
+        <label class="flex items-center gap-1">{$w('roofPitch')}
+          <input type="number" min="1" max="75" step="any" title="{local(roof.pitch)}°" value={roof.pitch} onchange={event => number(event, roof.pitch, 1, 75, pitch => set({ pitch }))} class={field} />°</label>
       {/if}
-      {#if roof}
-        <label class="flex items-center gap-1 px-1">{$w('roofOverhang')}
-          <input type="number" min="0" max="200" step="5" value={roof.overhang} onchange={(event) => number(event, 'overhang', 0, 200)} class="w-14 rounded border border-gray-200 px-1 py-1" />cm</label>
-        {#if RIDGE_SHAPES.includes(roof.shape)}<button type="button" class="rounded-full px-2.5 py-1.5 hover:bg-gray-100" onclick={turn}>{$w('roofTurn')}</button>{/if}
-        <button type="button" class="rounded-full px-2.5 py-1.5 text-red-700 hover:bg-red-50" onclick={remove}>{$w('roofRemove')}</button>
-      {/if}
-      <button type="button" class="rounded-full px-2.5 py-1.5 text-gray-600 hover:bg-gray-100" onclick={() => roofOpen.set(false)}>{$w('close')}</button>
+      <label class="flex items-center gap-1">{$w('roofOverhang')}
+        <input type="number" min="0" max="200" step="1" value={shown(roof.overhang)} onchange={event => number(event, shown(roof.overhang), 0, 200, value => set({ overhang: value * inch }))} class={field} />{unit}</label>
+    </div>{/if}
+    <div class="flex flex-wrap items-center justify-center">
+      {#if canTurn(roof)}<button type="button" class={plain} onclick={() => set({ edges: turnRoof(roof) })}>{$w(preset === 'shed' ? 'roofTurnShed' : 'roofTurn')}</button>{/if}
+      <button type="button" class={plain} onclick={() => viewMode.set($viewMode === '2d' ? '3d' : '2d')}>{$w($viewMode === '2d' ? 'roofBack3d' : 'roofEdges')}</button>
+      {#if whole}<button type="button" class={plain} onclick={cover}>{$w('roofWhole')}</button>{/if}
+      <button type="button" class={plain} onclick={anotherRoof}>{$w('roofOther')}</button>
+      <button type="button" class="{plain} text-red-700 hover:bg-red-50" onclick={() => removeRoof(item.floor.id, roof.id)}>{$w('roofRemove')}</button>
+      <button type="button" class="rounded-full bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700" onclick={done}>{$w('roofDone')}</button>
     </div>
-    <p class="m-0 px-2 pb-0.5 pt-1 text-center text-[11px] text-gray-500">{$w('roofHint')}</p>
+    <p class="m-0 max-w-xl px-2 pb-0.5 pt-1 text-center text-[11px] {shell.problem ? 'font-medium text-amber-800' : 'text-gray-500'}" role={shell.problem ? 'alert' : undefined}>{$w(shell.problem ? `roofProblem_${shell.problem}` : $viewMode === '2d' ? 'roofEdgesHint' : 'roofHint')}</p>
   {/if}
 </div>

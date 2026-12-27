@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
+  import { roofOpen } from '$lib/works/roof/roofTool';
   import { getActiveTip, dismissTip } from '$lib/stores/onboarding.svelte';
 
   let tip = $derived(getActiveTip());
@@ -29,7 +30,7 @@
 
 <svelte:window bind:innerWidth={viewportWidth} bind:innerHeight={viewportHeight} />
 
-{#if tip}
+{#if tip && !$roofOpen}
   <div
     role="region"
     aria-label={$t('onboarding.title')}

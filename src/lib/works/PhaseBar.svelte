@@ -9,7 +9,7 @@
   import { sectionStart } from './section/sectionTool';
   import SlabBar from './slabs/SlabBar.svelte';
   import RoofBar from './roof/RoofBar.svelte';
-  import { roofOpen } from './roof/roofTool';
+  import { roofDraft, roofOpen } from './roof/roofTool';
   import { pipesShown } from './pipes/pipeTool';
   import QuantitiesPanel from './QuantitiesPanel.svelte';
 
@@ -47,7 +47,7 @@
       class="rounded-full bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">{$w('chatOpen')}</button>{/if}
   </div>
   {#if plan && $selectedTool === 'section'}<p class="m-0 rounded-full bg-white px-3 py-1.5 text-xs text-gray-700 shadow-md">{$w($sectionStart ? 'sectionEnd' : 'sectionStart')}</p>{/if}
-  {#if plan && $selectedTool === 'pipe'}<PipeBar />{:else if plan && $selectedTool === 'slab'}<SlabBar />{:else if $roofOpen}<RoofBar />{/if}
+  {#if plan && $selectedTool === 'pipe'}<PipeBar />{:else if plan && $selectedTool === 'slab' && !$roofDraft}<SlabBar />{:else if $roofOpen || $roofDraft}<RoofBar />{/if}
   {#if ($workPhase === 'works' && marked) || (pipes && $pipesShown)}
     <div class="flex gap-3 rounded-full bg-white/90 px-3 py-1 text-[11px] text-gray-700 shadow-sm">
       {#if $workPhase === 'works' && marked}{#each ['demolish', 'new'] as const as status (status)}

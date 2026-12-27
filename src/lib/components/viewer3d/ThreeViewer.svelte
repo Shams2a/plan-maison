@@ -62,7 +62,7 @@
   import FurniturePicker from './FurniturePicker.svelte';
   import { roofsShown } from '$lib/stores/roofView';
   import { roofOpen } from '$lib/works/roof/roofTool';
-  import RoofToggle from './RoofToggle.svelte'; import { buildPlotScene, buildRoof } from '$lib/utils/viewer3d/scenePlot';
+  import RoofToggle from './RoofToggle.svelte'; import { buildPlotScene, buildRoofs } from '$lib/utils/viewer3d/scenePlot';
   import type { SavedViewHost } from '$lib/utils/viewer3d/savedViewCamera';
 
   let container: HTMLDivElement;
@@ -112,7 +112,7 @@
   // Opened to set the roof: the whole house under it.
   let showAllFloors = $state(get(roofOpen) && (get(currentProject)?.floors.length ?? 0) > 1);
   // How the floors other than the active one are drawn while stacked (issue #130).
-  let otherFloorsStyle = $state<StackedFloorsStyle>('translucent');
+  let otherFloorsStyle = $state<StackedFloorsStyle>(get(roofOpen) ? 'solid' : 'translucent');
   const OTHER_FLOOR_STYLES: { style: StackedFloorsStyle; label: TranslationKey }[] = [
     { style: 'translucent', label: 'viewerNav.otherFloorsTranslucent' },
     { style: 'solid', label: 'viewerNav.otherFloorsSolid' },
@@ -1043,8 +1043,7 @@
       const ownFloors = stairFloors(project, currentFloor.id);
       buildStairwell(stairwellView(ownFloors, currentFloor.id));
       buildArrivingStairs(ownFloors, currentFloor.id, wallGroup);
-      const roof = get(roofsShown) && buildRoof(currentFloor, 0, null);
-      if (roof) wallGroup.add(roof);
+      if (get(roofsShown)) buildRoofs(wallGroup, [{ floor: currentFloor, yOffset: 0 }], currentFloor, null);
     }
     // Fit the orbit camera only for a new project, floor or stacking choice, so edits, Undo/Redo,
     // unit changes and arriving textures keep the user's view. Walkthrough restores its pose below.
@@ -1349,7 +1348,7 @@
     <button data-advanced class="rounded bg-black/70 px-3 py-2 text-sm text-white hover:bg-black/80" onclick={exportBlenderScene}
       title={$t('viewerExport.help')}>{$t('viewerExport.button')}</button>
   </div>
-  {#if !showAllFloors && currentFloor?.roof}
+  {#if !showAllFloors && (currentFloor?.roof || currentFloor?.roofs?.length)}
     <div class="absolute bottom-4 right-4 z-10"><RoofToggle onchange={() => rebuildScene(true)} /></div>
   {/if}
   {#if showAllFloors && currentFloor}

@@ -1,6 +1,6 @@
 import { PIPE_COLORS } from '../pipes/pipes';
 import { WORK_COLORS, type WorkStatus } from '../status';
-import type { SeenFace, SectionDrawing, UZ } from './section';
+import { LOW_HEADROOM, type SeenFace, type SectionDrawing, type UZ } from './section';
 import type { PipeLabel, PipeTable } from './sectionPipes';
 
 /** The drawing as plain shapes, for the screen, an image and a PDF alike. Positions are the section's centimetres. */
@@ -69,7 +69,7 @@ export function sectionSheet(drawing: SectionDrawing, mm: number, { length, leve
   for (const { kind, id, points, work } of [...drawing.cut].sort((a, b) => rank(a.kind) - rank(b.kind))) {
     if (kind === 'furniture') path(points, { id, closed: true, fill: '#ffffff', stroke: '#7b8491', width: 0.25 * mm });
     // What a roof is made of is not in the file: its outline alone, not a solid mass.
-    else if (kind === 'roof') path(points, { closed: true, fill: work ? PALE[work] : '#ffffff', stroke: work ? WORK_COLORS[work].stroke : INK, width: 0.7 * mm });
+    else if (kind === 'roof') path(points, { id, closed: true, fill: work ? PALE[work] : '#ffffff', stroke: work ? WORK_COLORS[work].stroke : INK, width: 0.7 * mm });
     else { const fill = work ? WORK_COLORS[work].fill : INK; path(points, { id, closed: true, fill, stroke: work ? WORK_COLORS[work].stroke : fill, width: 0.1 * mm }); }
   }
   for (const { id, fluid, diameter, points, work } of drawing.pipes) if (points.length === 1) {
@@ -77,6 +77,17 @@ export function sectionSheet(drawing: SectionDrawing, mm: number, { length, leve
   }
 
   const box = { ...bounds };
+  for (const { floor, low, high } of drawing.headroom) {
+    for (const zone of low) path(zone, { closed: true, fill: '#f59e0b', opacity: 0.22 });
+    for (const zone of low) {
+      const { left, right, top } = boxOf(zone), value = `< ${height(LOW_HEADROOM).replace('+', '')}`;
+      if (right - left > wide(value) + mm) { text((left + right) / 2, floor + size * 0.6, value, { color: '#92400e' }); taken.push({ left, right, bottom: floor, top }); }
+    }
+    if (high && high.height > 4 * mm) {
+      dimension({ u: high.u, z: floor }, { u: high.u, z: floor + high.height }, length(high.height));
+      taken.push({ left: high.u - 3.4 * mm, right: high.u + 1.2 * mm, bottom: floor, top: floor + high.height });
+    }
+  }
   if (extent) {
     // The ground, on both sides of the house.
     for (const [from, to] of [[bounds.left - 12 * mm, extent.left], [extent.right, bounds.right + 12 * mm]]) path([{ u: from, z: 0 }, { u: to, z: 0 }], { stroke: INK, width: 0.5 * mm });

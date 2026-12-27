@@ -8,7 +8,7 @@ import { settleStacks } from '$lib/utils/furnitureStacking';
 import { writable, derived, get, type Writable } from 'svelte/store';
 import { embedUi } from '$lib/embed/session';
 import { armingStore } from '$lib/utils/armingStore';
-import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe, Slab, SectionLine } from '$lib/models/types';
+import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe, Slab, PlanRoof, SectionLine } from '$lib/models/types';
 import { pruneSavedViews } from '$lib/utils/savedViews';
 import { normalizeNorthAngle } from '$lib/utils/northArrow';
 import { planWallResize, finitePoint, validPositiveDimension, validOpeningPosition, type WallEndpoint } from '$lib/utils/wallEditing';
@@ -26,7 +26,9 @@ import { doorJoin } from '$lib/utils/scanAlignment';
 import { nudgeFloor, type NudgeOutcome } from '$lib/utils/nudge';
 import { workPhase } from '$lib/works/phase';
 import { canJoin, floorAtPhase, type WorkStatus } from '$lib/works/status';
-import { handRoof, putRoof } from '$lib/works/roof/roof';
+import { handRoof, hasRoofWorks, putRoof } from '$lib/works/roof/roof';
+import { followRoofs } from '$lib/works/roof/roofOutline';
+import { handRoofs, isLegacyId, legacyIn } from '$lib/works/roof/houseRoofs';
 import { emptied, recordAfterEdit, recordFloors, standsBefore } from '$lib/works/afterEdit';
 import { roofOf, type RoofSpec } from '$lib/utils/plotSite';
 import { followPipes } from '$lib/works/pipes/pipeFollow';
@@ -338,7 +340,7 @@ function pruneFloorContext(project: Project) {
   const floor = project.floors.find(f => f.id === project.activeFloorId) ?? project.floors[0];
   if (!floor) return;
   const ids = new Set([floor.walls, floor.doors, floor.windows, floor.furniture, floor.stairs ?? [], floor.columns ?? [], floor.guides ?? [],
-    floor.measurements ?? [], floor.annotations ?? [], floor.textAnnotations ?? [], floor.entourage ?? [], floor.pipes ?? [], floor.slabs ?? []].flat().map(item => item.id));
+    floor.measurements ?? [], floor.annotations ?? [], floor.textAnnotations ?? [], floor.entourage ?? [], floor.pipes ?? [], floor.slabs ?? [], floor.roofs ?? []].flat().map(item => item.id));
   const prune = (store: Writable<string | null>, known: Set<string>) => {
     const id = get(store);
     if (id !== null && !known.has(id)) store.set(null);
@@ -442,8 +444,9 @@ function followWorks(project: Project, before: Project): boolean {
   if (JSON.stringify(project.floors) === JSON.stringify(before.floors)) return false;
   let changed = false;
   for (const floor of project.floors) {
-    const previous = floor.pipes?.length ? before.floors.find(f => f.id === floor.id) : undefined;
+    const previous = floor.pipes?.length || floor.roofs?.length ? before.floors.find(f => f.id === floor.id) : undefined;
     if (previous && followPipes(floor, previous)) changed = true;
+    if (previous && followRoofs(floor, previous)) changed = true;
   }
   if (get(workPhase) !== 'after') return changed;
   recordFloors(project.floors, before.floors);
@@ -471,9 +474,9 @@ function mutate(fn: (floor: Floor) => void, description?: string, coalesceKey?: 
   fn(floor);
   // Inside an undo group the group's end moves the pipes and records the works once, too.
   const after = get(workPhase) === 'after';
-  if (undoGroupDepth === 0 && (after || floor.pipes?.length) && JSON.stringify(p) !== before) {
+  if (undoGroupDepth === 0 && (after || floor.pipes?.length || floor.roofs?.length) && JSON.stringify(p) !== before) {
     const previous = (JSON.parse(before) as Project).floors.find(f => f.id === floor.id)!;
-    followPipes(floor, previous);
+    followPipes(floor, previous); followRoofs(floor, previous);
     if (after) recordAfterEdit(floor, previous);
   }
   if (furnitureBefore) settleFloorStacks(floor, furnitureBefore);
@@ -512,7 +515,7 @@ function refusedByLock(id: string): boolean {
 /** Mark walls, doors, windows, pipes, slabs, stairs and columns as to be demolished or built; null makes them existing again. One Undo step. */
 export function setWorkStatus(ids: ReadonlySet<string>, status: WorkStatus | null) {
   mutate((f) => {
-    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? [], ...f.slabs ?? [], ...f.stairs ?? [], ...f.columns ?? []]) {
+    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? [], ...f.slabs ?? [], ...f.roofs ?? [], ...f.stairs ?? [], ...f.columns ?? []]) {
       if (!ids.has(item.id)) continue;
       if (status) item.work = status; else delete item.work;
     }
@@ -959,6 +962,7 @@ export function removeElement(id: string) {
     if (f.entourage) f.entourage = f.entourage.filter((e) => e.id !== id);
     if (f.pipes) f.pipes = f.pipes.filter((pipe) => pipe.id !== id);
     if (f.slabs) f.slabs = f.slabs.filter((slab) => slab.id !== id);
+    if (f.roofs) f.roofs = f.roofs.filter((roof) => roof.id !== id);
     if (f.groups) f.groups = f.groups.map(group => ({ ...group, elementIds: group.elementIds.filter(itemId => !removedIds.has(itemId)) })).filter(group => group.elementIds.length >= 2);
   }, 'Deleted element');
 }
@@ -1284,7 +1288,7 @@ export function addFloor(name?: string, seed: FloorSeed = 'outer', position: Flo
     }
   }
   // The roof goes up on the walls of the new top storey.
-  if (position === 'top' && neighbour && floor.walls.length) handRoof(neighbour.floor, floor, roofPhase());
+  if (position === 'top' && neighbour && floor.walls.length) { handRoof(neighbour.floor, floor, roofPhase()); handRoofs(neighbour.floor, floor, roofPhase()); }
   clearFloorContext();
   p.floors.push(floor);
   p.activeFloorId = floor.id;
@@ -1314,6 +1318,29 @@ export function setRoof(floorId: string, roof: RoofSpec | null) {
   mutate((f) => { putRoof(f, roof, roofPhase()); }, 'Changed roof', roof ? `roof:${floorId}` : undefined, floorId);
 }
 
+/** A roof on an outline of its own (src/lib/works/roof/). */
+export function addRoof(floorId: string, roof: Omit<PlanRoof, 'id'>): string {
+  const id = uid();
+  mutate((f) => { (f.roofs ??= []).push({ ...roof, id }); }, 'Changed roof', undefined, floorId);
+  return id;
+}
+
+/** Change a roof. One written the older way (`floor.roof`) becomes one with an outline, and the id it then has is returned. */
+export function updateRoof(floorId: string, id: string, updates: Partial<Omit<PlanRoof, 'id'>>): string {
+  const own = isLegacyId(id) ? uid() : id;
+  mutate((f) => {
+    if (own === id) { f.roofs = f.roofs?.map((roof) => roof.id === id ? { ...roof, ...updates } : roof); return; }
+    const roof = legacyIn(f, roofPhase()), works = hasRoofWorks(f);
+    if (!roof) return;
+    putRoof(f, null, roofPhase());
+    (f.roofs ??= []).push({ ...roof, ...updates, id: own, ...works && roofPhase() === 'before' && { work: 'demolish' as const } });
+  }, 'Changed roof', own === id ? coalesceKeyFor('roof', id, updates) : undefined, floorId);
+  return own;
+}
+export function removeRoof(floorId: string, id: string) {
+  mutate((f) => { if (isLegacyId(id)) putRoof(f, null, roofPhase()); else if (f.roofs) f.roofs = f.roofs.filter((roof) => roof.id !== id); }, 'Changed roof', undefined, floorId);
+}
+
 /** Bring the roof of a lower storey up to `floorId`, which became the top one. True when there was one. */
 export function raiseRoof(floorId: string): boolean {
   const p = get(currentProject), stack = p ? floorElevations(floorsOfBuilding(p, floorId)) : [], index = stack.findIndex(entry => entry.floor.id === floorId);
@@ -1326,7 +1353,7 @@ export function raiseRoof(floorId: string): boolean {
 /** The top storey goes: its roof comes down on the one below. */
 function lowerRoof(project: Project, floor: Floor) {
   const stack = floorElevations(floorsOfBuilding(project, floor.id)), index = stack.findIndex(entry => entry.floor === floor);
-  if (index > 0 && index === stack.length - 1) handRoof(floor, stack[index - 1].floor, roofPhase());
+  if (index > 0 && index === stack.length - 1) { handRoof(floor, stack[index - 1].floor, roofPhase()); handRoofs(floor, stack[index - 1].floor, roofPhase()); }
 }
 
 export function removeFloor(id: string) {

@@ -4,6 +4,8 @@ import { getFurnitureSize } from '$lib/utils/furnitureCatalog';
 import { furnitureElevation } from '$lib/utils/furnitureElevation';
 import { FIXTURES } from '../pipes/pipes';
 import { roofParts } from '../roof/roofParts';
+import { shownRoofs, type ShownRoof } from '../roof/houseRoofs';
+import { heightOn, ROOF_THICKNESS, shellFaces } from '../roof/planRoof';
 import { ceilingHeightAt, roomCeilingPlane } from '$lib/utils/roomCeilingPlane';
 import { resolveRoomGeometry } from '$lib/utils/roomDetection';
 import { roomHoles } from '$lib/utils/roomNesting';
@@ -31,12 +33,20 @@ export interface SectionRoom { name: string; from: number; to: number; floor: nu
 export interface SectionPipe { id: string; fluid: Pipe['fluid']; diameter: number; work?: WorkStatus; /** One point: the pipe crosses the plane. */ points: UZ[]; hidden: boolean }
 /** A sink, a shower, a toilet: what pipes lead to. */
 export interface SectionFixture { id: string; catalogId: string; from: number; to: number; bottom: number; top: number }
+/** `under` follows the slope; `low` are the zones without LOW_HEADROOM; `high` is the clearest place. */
+export interface SectionHeadroom { floor: number; low: UZ[][]; high: { u: number; height: number } | null }
+/** `kind` is what moves. The roof's own heights are counted from `base`, the floor of its storey. */
+export interface RoofGrip extends UZ { roofId: string; floorId: string; kind: 'eave' | 'ridge'; base: number }
 export interface SectionDrawing {
   cut: CutPiece[]; openings: CutOpening[];
   /** Behind the plane, farthest first. */
   seen: SeenFace[]; pipes: SectionPipe[]; rooms: SectionRoom[]; ceilings: UZ[][];
   /** The plumbing fixtures in view. */
   fixtures: SectionFixture[];
+  /** Under a slope: the clear height over a floor or a mezzanine, and where it is too low to stand. */
+  headroom: SectionHeadroom[];
+  /** Where a roof can be pulled: its low edge and its ridge. */
+  grips: RoofGrip[];
   /** Heights worth a mark, lowest first. */
   levels: number[];
   bounds: { left: number; right: number; bottom: number; top: number };
@@ -46,6 +56,8 @@ export interface SectionDrawing {
   guessedFloors: boolean;
 }
 
+/** Less than this over a floor does not count as living space (loi Carrez). */
+export const LOW_HEADROOM = 180;
 /** Thickness of a floor when neither the file nor the walls below say it: the 3D view's own. */
 const DEFAULT_SLAB = 5;
 /** More than this between two storeys is a void, not the thickness of a floor. */
@@ -242,7 +254,8 @@ function bareBox(floors: readonly Floor[]) {
 export function facadeLine(floors: readonly Floor[], side: FacadeSide): Pick<SectionLine, 'start' | 'end'> | null {
   const box = bareBox(floors);
   if (!box) return null;
-  const eaves = Math.max(0, ...floors.flatMap(floor => roofParts(floor).flatMap(roof => roof.solid.points.flatMap(p => [box.minX - p.x, p.x - box.maxX, box.minY - p.y, p.y - box.maxY]))));
+  const covered = floors.flatMap(floor => [...roofParts(floor).flatMap(roof => roof.solid.points), ...shownRoofs(floor).flatMap(roof => roof.pieces.flatMap(piece => piece.ring))]);
+  const eaves = Math.max(0, ...covered.flatMap(p => [box.minX - p.x, p.x - box.maxX, box.minY - p.y, p.y - box.maxY]));
   const away = eaves + LINE_MARGIN, minX = box.minX - away, maxX = box.maxX + away, minY = box.minY - away, maxY = box.maxY + away;
   return {
     front: { start: { x: minX, y: maxY }, end: { x: maxX, y: maxY } }, back: { start: { x: maxX, y: minY }, end: { x: minX, y: minY } },
@@ -291,6 +304,8 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
   const { at, right: along } = sectionFrame(line);
   const cut: CutPiece[] = [], openings: CutOpening[] = [], faces: Face[] = [], rooms: SectionRoom[] = [], ceilings: UZ[][] = [], levels = new Set<number>(), basins: (SectionFixture & { eye: P3 })[] = [];
   const runs: { pipe: Pipe; points: P3[] }[] = [];
+  const undersides: { ends: [UZ, UZ][]; work?: WorkStatus }[] = [], grips: RoofGrip[] = [], storeys: { from: number; to: number; z: number; mezzanine: boolean }[] = [];
+  const levelled = floorElevations(floors);
   let guessedFloors = false, below: { top: number } | null = null;
 
   const add = (kind: Solid, id: string, ring: Corner[], work?: WorkStatus) => {
@@ -300,9 +315,9 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
   };
   const upright = (ring: Point[], bottom: number, top: number): Corner[] => ring.map(p => ({ ...at(p), top, bottom }));
 
-  for (const { floor, elevation } of floorElevations(floors)) {
+  for (const { floor, elevation } of levelled) {
     // A storey that is not there in this state of the house has no floor level to show.
-    if (![floor.walls, floor.stairs, floor.columns, floor.furniture, floor.pipes, floor.slabs].some(items => items?.length)) continue;
+    if (![floor.walls, floor.stairs, floor.columns, floor.furniture, floor.pipes, floor.slabs, floor.roofs].some(items => items?.length)) continue;
     levels.add(elevation);
     const gap = below ? elevation - below.top : NaN;
     let slab = floor.slabThickness ?? DEFAULT_SLAB;
@@ -319,6 +334,7 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
       const cuts = slabCuts(item, slabs, stairRings).map(ring => crossings(ring.map(at))).flat(), top = elevation + item.z, bottom = top - item.thickness, spans = crossings(item.points.map(at));
       for (const [from, to] of without(spans, cuts)) cut.push({ kind: 'slab', id: item.id, points: [{ u: from, z: bottom }, { u: to, z: bottom }, { u: to, z: top }, { u: from, z: top }], ...item.work && { work: item.work } });
       if (!item.z) laid.push(...spans);
+      if (item.z >= 100 && item.work !== 'demolish') for (const [from, to] of without(spans, cuts)) storeys.push({ from, to, z: top, mezzanine: true });
       faces.push(...sides(upright(item.points, bottom, top), { kind: 'slab', id: item.id, ...item.work && { work: item.work } }));
       if (item.z) levels.add(top);
     }
@@ -335,7 +351,10 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
           if (level !== undefined || !plane) return level;
           return ceilingHeightAt(plane, line.start.x + along.x * u, line.start.y + along.y * u);
         };
-        const a = height(from), b = height(to), middle = height((from + to) / 2);
+        storeys.push({ from, to, z: elevation, mezzanine: false });
+        // Under a roof with a mezzanine, the room goes up to the slopes.
+        const lofty = !!floor.roofs?.length && slabs.some(item => item.kind === 'mezzanine' && item.work !== 'demolish');
+        const a = lofty ? undefined : height(from), b = lofty ? undefined : height(to), middle = lofty ? undefined : height((from + to) / 2);
         if (a !== undefined && b !== undefined) ceilings.push([{ u: from, z: elevation + a }, { u: to, z: elevation + b }]);
         rooms.push({ name: room.name, from, to, floor: elevation, ...middle !== undefined && { ceiling: elevation + middle }, level: elevation });
       }
@@ -383,12 +402,62 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
       const heights = [...outline, ...seen.flatMap(part => part.points)].map(p => p.z);
       if (heights.length) levels.add(Math.max(...heights));
     }
+    for (const roof of shownRoofs(floor, levelled)) addRoof(roof, floor.id, elevation);
     for (const pipe of floor.pipes ?? []) runs.push({ pipe, points: pipe.points.map(p => ({ ...at(p), z: elevation + p.z })) });
 
     const tops = standing.map(wall => Math.max(getWallStartHeight(wall), getWallEndHeight(wall)));
     below = tops.length ? { top: elevation + Math.max(...tops) } : null;
   }
   if (below) levels.add(below.top);
+
+  function addRoof(roof: ShownRoof, floorId: string, base: number) {
+    const mark = roof.work && { work: roof.work }, id = roof.roof.id, ends: [UZ, UZ][] = [];
+    for (const { ring, plane } of roof.pieces) {
+      const cutAt = ring.flatMap((p, i) => {
+        const q = ring[(i + 1) % ring.length], a = at(p), b = at(q);
+        if ((a.v >= 0) === (b.v >= 0)) return [];
+        const t = a.v / (a.v - b.v), on = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+        return [{ u: at(on).u, z: base + heightOn(plane, on) }];
+      }).sort((a, b) => a.u - b.u);
+      if (cutAt.length > 1 && cutAt[cutAt.length - 1].u - cutAt[0].u > 0.05) ends.push([cutAt[0], cutAt[cutAt.length - 1]]);
+    }
+    ends.sort((a, b) => a[0].u - b[0].u);
+    // Parts that follow each other are one piece of roof.
+    const bands: UZ[][] = [];
+    for (const [a, b] of ends) {
+      const last = bands.at(-1), tail = last?.at(-1);
+      if (last && tail && Math.abs(tail.u - a.u) < 0.5 && Math.abs(tail.z - a.z) < 0.5) last.push(b); else bands.push([a, b]);
+    }
+    for (const band of bands) cut.push({ kind: 'roof', id, points: [...band, ...[...band].reverse().map(({ u, z }) => ({ u, z: z + ROOF_THICKNESS }))], ...mark });
+    if (roof.work !== 'demolish') undersides.push({ ends });
+    const seen = shellFaces(roof).flatMap(ring => face(ring.map(p => ({ ...at(p), z: base + p.z })), { kind: 'roof', id, ...mark }) ?? []);
+    faces.push(...seen);
+    const heights = [...bands.flat().map(p => p.z + ROOF_THICKNESS), ...seen.flatMap(part => part.points.map(p => p.z))];
+    if (heights.length) levels.add(Math.max(...heights));
+    for (const { wall, ring, bottom } of roof.walls) add('wall', wall.id, ring.map((p, i) => ({ ...at(p), top: base + p.top, bottom: base + (i === 0 || i === 3 ? bottom[0] : bottom[1]) })), roof.work ?? wall.work);
+    if (roof.work === 'demolish' || !ends.length) return;
+    const all = bands.flat(), ridge = all.reduce((best, p) => p.z > best.z + 0.1 ? p : best), eave = all.reduce((best, p) => p.z < best.z - 0.1 ? p : best);
+    grips.push({ u: eave.u, z: eave.z + ROOF_THICKNESS / 2, roofId: id, floorId, kind: 'eave', base });
+    if (ridge.z - eave.z > 5) grips.push({ u: ridge.u, z: ridge.z + ROOF_THICKNESS, roofId: id, floorId, kind: 'ridge', base });
+  }
+
+  /** The slope over a floor, where no other floor hangs between them. */
+  const headroom = storeys.flatMap(({ from, to, z, mezzanine }): SectionHeadroom[] => {
+    const under = undersides.flatMap(({ ends }) => ends).flatMap(([a, b]): [UZ, UZ][] => {
+      const low = Math.max(a.u, from), high = Math.min(b.u, to), on = (u: number) => ({ u, z: a.z + (b.z - a.z) * (u - a.u) / (b.u - a.u) });
+      const free = without(high - low > 1 ? [[low, high]] : [], storeys.filter(other => other.z > z + 1).map(other => [other.from, other.to] as [number, number]));
+      return free.map(([p, q]) => [on(p), on(q)] as [UZ, UZ]).filter(([p, q]) => p.z > z || q.z > z);
+    });
+    if (!under.length) return [];
+    const top = under.flat().reduce((best, p) => p.z > best.z ? p : best), limit = z + LOW_HEADROOM;
+    const low = under.flatMap(([p, q]): UZ[][] => {
+      if (p.z >= limit && q.z >= limit) return [];
+      const cross = p.u + (q.u - p.u) * (limit - p.z) / (q.z - p.z || 1), mid = { u: cross, z: limit }, [a, b] = p.z >= limit ? [mid, q] : q.z >= limit ? [p, mid] : [p, q];
+      return b.u - a.u < 1 ? [] : [[{ u: a.u, z }, { u: b.u, z }, { u: b.u, z: Math.max(z, b.z) }, { u: a.u, z: Math.max(z, a.z) }]];
+    });
+    // On an ordinary storey the ceiling height says enough, unless one cannot stand everywhere.
+    return low.length || mezzanine ? [{ floor: z, low, high: { u: Math.min(to - 25, Math.max(from + 25, top.u)), height: top.z - z } }] : [];
+  });
 
   function addWall(wall: Wall, floor: Floor, elevation: number, slab: number, walls: ReadonlyMap<string, Wall>, crossed: [number, number][]) {
     const half = wall.thickness / 2, doors = floor.doors.filter(door => door.wallId === wall.id), windows = floor.windows.filter(window => window.wallId === wall.id);
@@ -447,7 +516,7 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
   const range = (values: number[], fallback: [number, number]): [number, number] => values.length ? [Math.min(...values), Math.max(...values)] : fallback;
   const [left, right] = range(all.map(p => p.u), [0, 100]), [bottom, top] = range([0, ...all.map(p => p.z)], [0, 100]);
   return {
-    cut, openings, seen, pipes, rooms, ceilings, guessedFloors, fixtures: basins.filter(({ eye }) => !covered(eye)).map(({ eye: _, ...fixture }) => fixture), bounds: { left, right, bottom, top },
+    cut, openings, seen, pipes, rooms, ceilings, headroom, grips, guessedFloors, fixtures: basins.filter(({ eye }) => !covered(eye)).map(({ eye: _, ...fixture }) => fixture), bounds: { left, right, bottom, top },
     levels: [...levels].sort((a, b) => a - b), extent: solid.length ? { left: Math.min(...solid), right: Math.max(...solid) } : null,
   };
 }
