@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { pinchFactor, wheelReader } from '$lib/works/trackpad';
+
+afterEach(() => vi.unstubAllGlobals());
 
 const event = (timeStamp: number, deltaX: number, deltaY: number, extra: object = {}) =>
   ({ timeStamp, deltaX, deltaY, deltaMode: 0, ctrlKey: false, metaKey: false, wheelDeltaY: -3 * deltaY, ...extra }) as unknown as WheelEvent;
@@ -29,4 +31,12 @@ it('zooms with a pinch or Ctrl/Cmd and the wheel, in proportion to the fingers',
   expect(read(event(20, 0, 2, { metaKey: true }))).toBe('pinch');
   expect(pinchFactor(event(0, 0, -2))).toBeCloseTo(1.02, 2);
   expect(pinchFactor(event(0, 0, 100))).toBeCloseTo(Math.exp(-0.1));
+});
+
+it('tells a mouse wheel from a trackpad in Safari, where wheelDelta is alike for both', () => {
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15' });
+  const mouse = wheelReader();
+  expect([4.000244140625, 12.0001220703125, -4.000244140625, 300].map((y, i) => mouse(event(i * 16, 0, y)))).toEqual(Array(4).fill('wheel'));
+  const trackpad = wheelReader();
+  expect([1, 4, 40, 120, 160, 7.5, 1].map((y, i) => trackpad(event(i * 16, 0, y)))).toEqual(Array(7).fill('swipe'));
 });
