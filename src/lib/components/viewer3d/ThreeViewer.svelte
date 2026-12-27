@@ -663,12 +663,9 @@
       const dy = e.clientY - pointerDownPos.y;
       if (Math.hypot(dx, dy) > 5) return;
       if (walkthroughMode) return;
-      // A click on the roof opens what sets it, in edit mode or not. The rest is only selected in edit mode.
-      if (!cameraPlacementMode && !furniturePlacementMode && e.button === 0) {
-        const roof = roofUnder(e);
-        if (roof !== null) { editRoof(roof); return; }
-      }
-      if (!editMode) return;
+      // A click on the roof opens what sets it. In edit mode it goes through to what stands under the roof, if anything.
+      const roof = !cameraPlacementMode && !furniturePlacementMode && e.button === 0 ? roofUnder(e) : null;
+      if (!editMode) { if (roof !== null) editRoof(roof); return; }
 
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -726,7 +723,9 @@
       }
 
       // The nearest selectable element; a solid stacked floor in front hides it, so the click stops there.
-      editOverlay?.select(pickAlongRay()?.tag ?? null);
+      const picked = pickAlongRay();
+      if (!picked && roof !== null) { editRoof(roof); return; }
+      editOverlay?.select(picked?.tag ?? null);
     });
 
     // Double-click: orbit around the clicked point. Camera and target move by the same offset,
