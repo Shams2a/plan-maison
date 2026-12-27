@@ -48,6 +48,7 @@
   import RoomWallColor from './RoomWallColor.svelte';
 
   import { shownFloor } from '$lib/works/shownFloor';
+  import SlabFields from '$lib/works/slabs/SlabFields.svelte';
   import PipeFields from '$lib/works/pipes/PipeFields.svelte';
   import WorkStatusField from '$lib/works/WorkStatusField.svelte';
   let floor = $state<Floor | null>(null);
@@ -78,6 +79,7 @@
   let selectedWall = $derived(floor?.walls?.find(w => w.id === selId) ?? null);
   let selectedDoor = $derived(floor?.doors?.find(d => d.id === selId) ?? null);
   let selectedPipe = $derived(floor?.pipes?.find(pipe => pipe.id === selId) ?? null);
+  let selectedSlab = $derived(floor?.slabs?.find(slab => slab.id === selId) ?? null);
   let selectedWindow = $derived(floor?.windows?.find(w => w.id === selId) ?? null);
   let selectedFurniture = $derived(floor?.furniture?.find(f => f.id === selId) ?? null);
   let selectedStair = $derived(floor?.stairs?.find(s => s.id === selId) ?? null);
@@ -425,7 +427,7 @@
     'porcelain': catalogAssetUrl(`/textures/floor-porcelain.webp`),
     'marble-white': catalogAssetUrl(`/textures/floor-marble-white.webp`), 'marble-dark': catalogAssetUrl(`/textures/floor-marble-dark.webp`),
     'carpet-beige': catalogAssetUrl(`/textures/floor-carpet-beige.webp`), 'carpet-gray': catalogAssetUrl(`/textures/floor-carpet-gray.webp`),
-    'concrete': catalogAssetUrl(`/textures/floor-concrete.webp`), 'slate': catalogAssetUrl(`/textures/floor-slate.webp`),
+    'concrete': catalogAssetUrl(`/textures/floor-concrete.webp`), 'slate': catalogAssetUrl(`/textures/floor-slate.webp`), 'paving': catalogAssetUrl(`/textures/floor-paving.webp`),
     'vinyl': catalogAssetUrl(`/textures/floor-vinyl.webp`),
   };
   const wallTexPaths: Record<string, string> = {
@@ -437,13 +439,13 @@
     { label: '🎨 Plain', ids: ['none'] },
     { label: '🪵 Wood', ids: ['light-oak', 'walnut', 'bamboo', 'laminate'] },
     { label: '🔲 Tile', ids: ['ceramic-white', 'ceramic-gray', 'porcelain', 'vinyl'] },
-    { label: '🪨 Stone', ids: ['marble-white', 'marble-dark', 'concrete', 'slate'] },
+    { label: '🪨 Stone', ids: ['marble-white', 'marble-dark', 'concrete', 'slate', 'paving'] },
     { label: '🧶 Carpet', ids: ['carpet-beige', 'carpet-gray'] },
   ];
 
   // The north arrow belongs to the project, not to a floor; it is selected on the 2D plan only.
   let northSelected = $derived(!is3D && $northArrowSelected && !!$currentProject?.north);
-  let hasSelection = $derived(!!selectedWall || !!selectedDoor || !!selectedWindow || !!selectedFurniture || !!selectedRoom || !!selectedStair || !!selectedColumn || !!selectedTextAnnotation || !!selectedEntourage || !!selectedPipe || northSelected || (!is3D && hasBgImage));
+  let hasSelection = $derived(!!selectedWall || !!selectedDoor || !!selectedWindow || !!selectedFurniture || !!selectedRoom || !!selectedStair || !!selectedColumn || !!selectedTextAnnotation || !!selectedEntourage || !!selectedPipe || !!selectedSlab || northSelected || (!is3D && hasBgImage));
   // The tab that brings this panel back (PropertiesTab) shows while this is false.
   // During a press on the plan the panel stays as it was (canvasPressed says why).
   let shown = $state(false);
@@ -1135,6 +1137,8 @@
     </div>
   {:else if selectedPipe}
     <PipeFields pipe={selectedPipe} />
+  {:else if selectedSlab}
+    <SlabFields slab={selectedSlab} />
   {:else if selectedColumn}
     <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
       <span class="w-6 h-6 bg-gray-200 rounded flex items-center justify-center text-xs">🏛️</span>

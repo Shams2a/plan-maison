@@ -1,7 +1,7 @@
 import type { Floor, Room } from '$lib/models/types';
 import type { SelectedRoom } from './chatTypes';
 
-const KINDS = ['walls', 'doors', 'windows', 'furniture', 'stairs', 'columns', 'pipes'] as const;
+const KINDS = ['walls', 'doors', 'windows', 'furniture', 'stairs', 'columns', 'pipes', 'slabs'] as const;
 export type SelectionKind = (typeof KINDS)[number] | 'other';
 export interface ChatSelection { ids: string[]; kind?: SelectionKind; room?: SelectedRoom }
 

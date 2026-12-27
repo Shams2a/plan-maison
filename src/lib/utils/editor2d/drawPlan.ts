@@ -13,6 +13,7 @@ import { drawFitMarkers } from '$lib/utils/backgroundImageFit';
 import { drawDoorDistanceDimensions as _drawDoorDistanceDimensions, drawWindowDistanceDimensions as _drawWindowDistanceDimensions, drawWall as _drawWall, drawDoorOnWall as _drawDoorOnWall, drawWindowOnWall as _drawWindowOnWall, drawFurnitureItem, drawPersistedMeasurements as _drawPersistedMeasurements, drawAnnotation as _drawAnnotation, drawAnnotations as _drawAnnotations, drawTextAnnotations as _drawTextAnnotations, drawWallJoints as _drawWallJoints, drawSnapPoints as _drawSnapPoints, drawRooms as _drawRooms, drawGuides as _drawGuides, drawStair as _drawStair, drawColumn as _drawColumn, drawFloorBelowGhost as _drawFloorBelowGhost, drawEntourageItems as _drawEntourageItems, drawEntourageGhost as _drawEntourageGhost, drawMinimap as _drawMinimap } from '$lib/utils/canvasRenderer';
 import { drawObjectWorks, drawOpeningWorks } from '$lib/works/draw';
 import { pieceOwner, worksFloor } from '$lib/works/worksFloor';
+import { drawSlabDraft, drawSlabHandles } from '$lib/works/slabs/slabDraw';
 import { pipesShown } from '$lib/works/pipes/pipeTool';
 import { drawArrivingPipes, drawPipeAlerts, drawPipeDraft, drawPipes } from '$lib/works/pipes/pipeDraw';
 import { drawSectionLines } from '$lib/works/section/sectionPlan';
@@ -236,6 +237,8 @@ export function draw(ed: Editor2D) {
 
   drawObjectWorks(ed.getCS(), floor, { stairs: ed.showStairs, columns: ed.layerVis.columns });
 
+  drawSlabHandles(ed);
+  drawSlabDraft(ed);
   if (get(pipesShown)) drawArrivingPipes(ed.getCS());
   drawPipes(ed.getCS(), floor, ed.currentSelectedId);
   drawPipeAlerts(ed.getCS(), floor);

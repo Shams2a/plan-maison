@@ -5,6 +5,7 @@ import { resolveRoomGeometry } from './roomDetection';
 import { stairPlanBounds } from './stairPlanGeometry';
 import { stairRises } from './stairLevels';
 import { openingsOverFloor, slabOpenings, slabRooms } from './stairOpenings';
+import { floorVoids } from '$lib/works/slabs/slabs';
 import { cutSurfaceGeometry } from './viewer3d/cutSlab';
 
 /** What the active floor alone shows through its "Open to floor below" rooms: the well down to the floor
@@ -30,7 +31,8 @@ export function stairwellView(floors: Floor[], floorId: string): StairwellView |
   const index = entries.findIndex(entry => entry.floor.id === floorId);
   if (index < 1) return null;
   const floor = entries[index].floor, below = entries[index - 1].floor;
-  const stairOpenings = slabOpenings(floors, floorId);
+  // The voids drawn in the floor are wells too.
+  const stairOpenings = [...slabOpenings(floors, floorId), ...floorVoids(floor).map(polygon => ({ polygon }))];
   if (!stairOpenings.length && !floor.rooms.some(room => room.floorOpening)) return null;
   const openRooms = !floor.rooms.some(room => room.floorOpening) ? [] : resolveRoomGeometry(floor)
     .filter(({ room, polygon }) => room.floorOpening && polygon.length >= 3)

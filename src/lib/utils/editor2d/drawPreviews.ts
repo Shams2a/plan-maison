@@ -291,7 +291,7 @@ export function drawAngleGuides(ed: Editor2D, start: Point) {
 
 export function drawWallInProgress(ed: Editor2D) {
   // Wall in progress — draw close indicator at first point
-  if (ed.wallSequenceFirst && ed.wallStart && ed.currentTool === 'wall' && (ed.wallStart.x !== ed.wallSequenceFirst.x || ed.wallStart.y !== ed.wallSequenceFirst.y)) {
+  if (ed.wallSequenceFirst && ed.wallStart && (ed.currentTool === 'wall' || ed.currentTool === 'slab') && (ed.wallStart.x !== ed.wallSequenceFirst.x || ed.wallStart.y !== ed.wallSequenceFirst.y)) {
     const fp = ed.worldToScreen(ed.wallSequenceFirst.x, ed.wallSequenceFirst.y);
     const distToFirst = Math.hypot(ed.mousePos.x - ed.wallSequenceFirst.x, ed.mousePos.y - ed.wallSequenceFirst.y);
     const isNear = distToFirst < 20;
@@ -305,7 +305,7 @@ export function drawWallInProgress(ed: Editor2D) {
       ed.ctx.fill();
     }
   }
-  if (ed.wallStart && ed.currentTool === 'wall') {
+  if (ed.wallStart && (ed.currentTool === 'wall' || ed.currentTool === 'slab')) {
     drawAngleGuides(ed, ed.wallStart);
     const endPt = applyTypedWallLength(ed, snapWallEndPoint(ed, ed.mousePos));
     const s = ed.worldToScreen(ed.wallStart.x, ed.wallStart.y);
@@ -329,7 +329,7 @@ export function drawWallInProgress(ed: Editor2D) {
 
     // Dimension label on the wall preview (pill style)
     // The length the wall's dimension line will state once placed: the clear span in Edge to edge mode (#121).
-    const plen = drawnWallStatedLength(ed.wallStart, endPt, ed.currentFloor?.walls ?? [], ed.dimSettings.wallMeasureMode);
+    const plen = drawnWallStatedLength(ed.wallStart, endPt, ed.currentTool === 'wall' ? ed.currentFloor?.walls ?? [] : [], ed.dimSettings.wallMeasureMode);
     const angle = Math.atan2(endPt.y - ed.wallStart.y, endPt.x - ed.wallStart.x) * 180 / Math.PI;
     const displayAngle = ((angle % 360) + 360) % 360;
     const dimMidX = (s.x + e.x) / 2;

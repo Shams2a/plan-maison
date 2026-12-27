@@ -135,7 +135,7 @@ export interface ToolState { tool: Tool; furnitureId: string | null; entourageId
 
 const toolNames: Record<Tool, TranslationKey> = {
   select: 'buildTools.select', wall: 'buildTools.wall', door: 'announce.door', window: 'announce.window',
-  furniture: 'layers.furniture', text: 'buildTools.text', measure: 'buildTools.measure', annotate: 'buildTools.dimension', pipe: 'announce.pipe', section: 'announce.section',
+  furniture: 'layers.furniture', text: 'buildTools.text', measure: 'buildTools.measure', annotate: 'buildTools.dimension', pipe: 'announce.pipe', slab: 'announce.slab', section: 'announce.section',
 };
 
 /** Stable text for "is this the same tool as before": the tool and what it is about to place. */

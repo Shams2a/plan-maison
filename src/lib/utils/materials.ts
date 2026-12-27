@@ -29,6 +29,7 @@ export const floorMaterials: FloorMaterial[] = [
   { id: 'carpet-gray', name: 'Gray Carpet', color: '#a8a29e', pattern: 'carpet', roughness: 1.0 },
   { id: 'concrete', name: 'Concrete', color: '#9ca3af', pattern: 'concrete', roughness: 0.9 },
   { id: 'slate', name: 'Slate', color: '#708090', pattern: 'slate', roughness: 0.8 },
+  { id: 'paving', name: 'Paving Slabs', color: '#c8c6c0', pattern: 'tile', roughness: 0.9 },
   { id: 'vinyl', name: 'Vinyl', color: '#c4a882', pattern: 'vinyl', roughness: 0.5 },
 ];
 

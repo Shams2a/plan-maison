@@ -34,6 +34,11 @@
     const { roof } = shown;
     if (roof.demolished) list.push([$w('roofDown'), area(roof.demolished)]);
     if (roof.built) list.push([$w('roofUp'), area(roof.built)]);
+    for (const slab of shown.slabs) {
+      const name = slab.kind === 'void' ? $w(({ new: 'slabVoidNew', demolish: 'slabVoidGone', existing: 'slabVoidKept' } as const)[slab.work])
+        : `${$w(`slab_${slab.kind}`)} (${$w(`slab_${slab.build!}`).toLowerCase()}), ${$w(({ new: 'slabNew', demolish: 'slabGone', existing: 'slabKept' } as const)[slab.work])}`;
+      list.push([name, `${area(slab.area)}${slab.volume === null ? '' : ` · ${slab.volume.toFixed(2)} m³`}`]);
+    }
     for (const pipe of shown.pipes) list.push([`${$w(pipe.fluid)} Ø ${pipe.diameter}, ${$w(({ new: 'pipeLay', demolish: 'pipeRemove', existing: 'pipeKept' } as const)[pipe.work])}`, formatLength(pipe.length * 100, units)]);
     list.push([$w('floorBefore'), area(floorBefore)], [$w('floorAfter'), area(floorAfter)]);
     if (roof.before) list.push([$w('roofBefore'), area(roof.before)]);

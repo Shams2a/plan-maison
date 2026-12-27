@@ -36,5 +36,6 @@ export const floorMaterialLabels: Record<string, TranslationKey> = {
   "carpet-gray": "floorMaterialLabel.carpet-gray",
   "concrete": "floorMaterialLabel.concrete",
   "slate": "floorMaterialLabel.slate",
+  "paving": "floorMaterialLabel.paving",
   "vinyl": "floorMaterialLabel.vinyl"
 };

@@ -7,6 +7,7 @@ import { canvasPressed } from '$lib/stores/panelState';
 import { northArrowSelected } from '$lib/stores/northArrow';
 import { elevationPickMode, selectedElementId, selectedElementIds, selectedRoomId, elevationWallId, doorJoinMode, joinScanDoors, addTextAnnotation, addAnnotation, addColumn, placingColumn, addEntourageItem, placingEntourageId, addStair, placingStair, beginUndoGroup, addFurniture, rotateFurniture, endUndoGroup, addWall, findGroupForElement, addDoor, selectedTool, addWindow } from '$lib/stores/project';
 import { pressPipe, pressPipeTool } from '$lib/works/pipes/pipePointer';
+import { pressSlab, pressSlabHandle, pressSlabTool } from '$lib/works/slabs/slabPointer';
 import { pressSectionLine, pressSectionTool } from '$lib/works/section/sectionPlan';
 import { backgroundContains } from '$lib/utils/backgroundImageFit';
 import { entourageAspect } from '$lib/utils/canvasRenderer';
@@ -152,6 +153,7 @@ export function onMouseDown(ed: Editor2D, e: MouseEvent) {
 
   if (tool === 'section') { pressSectionTool(ed, e, wp); return; }
   if (tool === 'select' && !e.shiftKey && pressSectionLine(ed, e, wp)) return;
+  if (tool === 'slab') { pressSlabTool(ed, wp, isRepeatWallPress(ed, e)); return; }
   if (tool === 'pipe') { pressPipeTool(ed, wp, isRepeatWallPress(ed, e)); return; }
 
   if (ed.measuring) {
@@ -246,7 +248,7 @@ export function onMouseDown(ed: Editor2D, e: MouseEvent) {
     }
   }
 
-  if (tool === 'select' && ed.currentFloor && !e.shiftKey && pressPipe(ed, e, wp)) { clearAuxiliarySelection(ed); return; }
+  if (tool === 'select' && ed.currentFloor && !e.shiftKey && (pressSlabHandle(ed, e, wp) || pressPipe(ed, e, wp))) { clearAuxiliarySelection(ed); return; }
 
   // Measurement click detection (select + drag)
   if (tool === 'select' && ed.currentFloor) {
@@ -501,6 +503,7 @@ export function onMouseDown(ed: Editor2D, e: MouseEvent) {
         selectedElementIds.set(new Set());
         return;
       }
+      if (!e.shiftKey && pressSlab(ed, e, wp)) return;
       const room = findRoomLabelAt(ed, wp) ?? findRoomAt(ed, wp);
       if (room) {
         selectedRoomId.set(room.id);

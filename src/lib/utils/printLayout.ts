@@ -28,6 +28,7 @@ export function printBounds(floor: Floor, customEntourage?: CustomEntourageDef[]
     const wall = floor.walls.find(w => w.id === opening.wallId);
     if (wall) box(wallPointAt(wall, opening.position), opening.width * 2);
   }
+  for (const p of (floor.slabs ?? []).flatMap(slab => slab.points)) box(p, 4);
   for (const item of floor.furniture) {
     const size = getFurnitureSize(item);
     box(item.position, size.width, size.depth, item.rotation);

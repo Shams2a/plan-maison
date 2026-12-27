@@ -22,5 +22,6 @@ export const floorTextureFiles: Readonly<Record<string, string>> = {
   'carpet-gray': 'floor-carpet-gray.webp',
   'concrete': 'floor-concrete.webp',
   'slate': 'floor-slate.webp',
+  'paving': 'floor-paving.webp',
   'vinyl': 'floor-vinyl.webp',
 };

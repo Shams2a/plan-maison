@@ -6,6 +6,7 @@ import { winderLayout } from './stairWinder';
 import { cutArea, cutRegion, overlapping, stripsArea } from './polygonCut';
 import { resolveRoomGeometry } from './roomDetection';
 import { roomHoles } from './roomNesting';
+import { floorVoids } from '$lib/works/slabs/slabs';
 
 /** How far short of a floor a stair may stop and still count as reaching it, in cm. */
 const REACH_TOLERANCE = 0.5;
@@ -113,9 +114,9 @@ export function slabOpenings(floors: Floor[], floorId: string): StairOpening[] {
   return openings;
 }
 
-/** Outlines of the openings in one floor, for the room areas and the 3D slabs: what lies under one is not floor. */
+/** Outlines of the openings in one floor, those of stairs and the drawn voids, for the room areas and the 3D slabs: what lies under one is not floor. */
 export function openingOutlines(floors: Floor[] | undefined, floorId: string | undefined): Point[][] {
-  return floors && floorId ? slabOpenings(floors, floorId).map(opening => opening.polygon) : [];
+  return floors && floorId ? [...slabOpenings(floors, floorId).map(opening => opening.polygon), ...floorVoids(floors.find(floor => floor.id === floorId))] : [];
 }
 
 /** A room that has a floor: its outline, and the rooms that stand inside it. */
@@ -145,7 +146,7 @@ export function floorAbove(floors: Floor[], floorId: string): Floor | undefined 
 /** The holes the 3D view cuts for one floor: in its own slab, and in the ceiling over it. */
 export function stairCuts(floors: Floor[] | undefined, floorId: string): { floor: Point[][]; ceiling: Point[][] } {
   if (!floors) return { floor: [], ceiling: [] };
-  return { floor: openingOutlines(floors, floorId), ceiling: ceilingOpenings(floors, floorId).map(opening => opening.polygon) };
+  return { floor: openingOutlines(floors, floorId), ceiling: openingOutlines(floors, floorAbove(floors, floorId)?.id) };
 }
 
 /** The openings in the ceiling over one floor: those of the slab above it. */

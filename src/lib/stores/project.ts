@@ -8,7 +8,7 @@ import { settleStacks } from '$lib/utils/furnitureStacking';
 import { writable, derived, get, type Writable } from 'svelte/store';
 import { embedUi } from '$lib/embed/session';
 import { armingStore } from '$lib/utils/armingStore';
-import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe, SectionLine } from '$lib/models/types';
+import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, ElementGroup, EntourageItem, InterchangeState, NorthSetting, SavedView, Pipe, Slab, SectionLine } from '$lib/models/types';
 import { pruneSavedViews } from '$lib/utils/savedViews';
 import { normalizeNorthAngle } from '$lib/utils/northArrow';
 import { planWallResize, finitePoint, validPositiveDimension, validOpeningPosition, type WallEndpoint } from '$lib/utils/wallEditing';
@@ -30,6 +30,7 @@ import { handRoof, putRoof } from '$lib/works/roof/roof';
 import { emptied, recordAfterEdit, recordFloors, standsBefore } from '$lib/works/afterEdit';
 import { roofOf, type RoofSpec } from '$lib/utils/plotSite';
 import { followPipes } from '$lib/works/pipes/pipeFollow';
+import { changeSlab } from '$lib/works/slabs/slabs';
 import { isWallLocked, lockedWallIds, nextWallLock, outerWallLock, unlockedWallUpdates } from '$lib/utils/wallLock';
 import { noticeWallLocked, showPlanNotice, withdrawUndoNotice } from './planNotice';
 import { announce, quietly } from './announce';
@@ -100,7 +101,7 @@ export const activeFloor = derived(currentProject, ($p) => {
   return $p.floors.find((f) => f.id === $p.activeFloorId) ?? $p.floors[0] ?? null;
 });
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'furniture' | 'text' | 'measure' | 'annotate' | 'pipe' | 'section';
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'furniture' | 'text' | 'measure' | 'annotate' | 'pipe' | 'slab' | 'section';
 /** Choosing anything to draw, place, measure or pick on the plan switches "move the view" off; see armingStore. */
 function handOff() { panMode.set(false); }
 /** The same for everything that draws, places or changes the plan; in Look it refuses, so no such tool can be armed. */
@@ -337,7 +338,7 @@ function pruneFloorContext(project: Project) {
   const floor = project.floors.find(f => f.id === project.activeFloorId) ?? project.floors[0];
   if (!floor) return;
   const ids = new Set([floor.walls, floor.doors, floor.windows, floor.furniture, floor.stairs ?? [], floor.columns ?? [], floor.guides ?? [],
-    floor.measurements ?? [], floor.annotations ?? [], floor.textAnnotations ?? [], floor.entourage ?? [], floor.pipes ?? []].flat().map(item => item.id));
+    floor.measurements ?? [], floor.annotations ?? [], floor.textAnnotations ?? [], floor.entourage ?? [], floor.pipes ?? [], floor.slabs ?? []].flat().map(item => item.id));
   const prune = (store: Writable<string | null>, known: Set<string>) => {
     const id = get(store);
     if (id !== null && !known.has(id)) store.set(null);
@@ -508,10 +509,10 @@ function refusedByLock(id: string): boolean {
   return true;
 }
 
-/** Mark walls, doors, windows, pipes, stairs and columns as to be demolished or built; null makes them existing again. One Undo step. */
+/** Mark walls, doors, windows, pipes, slabs, stairs and columns as to be demolished or built; null makes them existing again. One Undo step. */
 export function setWorkStatus(ids: ReadonlySet<string>, status: WorkStatus | null) {
   mutate((f) => {
-    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? [], ...f.stairs ?? [], ...f.columns ?? []]) {
+    for (const item of [...f.walls, ...f.doors, ...f.windows, ...f.pipes ?? [], ...f.slabs ?? [], ...f.stairs ?? [], ...f.columns ?? []]) {
       if (!ids.has(item.id)) continue;
       if (status) item.work = status; else delete item.work;
     }
@@ -530,6 +531,18 @@ export function updatePipe(id: string, updates: Partial<Omit<Pipe, 'id'>>) {
     const pipe = f.pipes?.find((item) => item.id === id);
     if (pipe) Object.assign(pipe, updates);
   }, 'Changed pipes', coalesceKeyFor('pipe', id, updates));
+}
+
+// --- Slabs and voids (src/lib/works/slabs/) ---
+export function addSlab(slab: Omit<Slab, 'id'>): string {
+  const id = uid();
+  mutate((f) => { (f.slabs ??= []).push({ id, ...slab }); }, 'Changed slabs');
+  return id;
+}
+
+/** Change a slab. Moved or raised, it takes the voids cut in it along. */
+export function updateSlab(id: string, updates: Partial<Omit<Slab, 'id'>>) {
+  mutate((f) => { if (f.slabs) f.slabs = changeSlab(f.slabs, id, updates); }, 'Changed slabs', coalesceKeyFor('slab', id, updates));
 }
 
 export function removeWall(id: string) {
@@ -945,6 +958,7 @@ export function removeElement(id: string) {
     if (f.annotations) f.annotations = f.annotations.filter(item => item.id !== id);
     if (f.entourage) f.entourage = f.entourage.filter((e) => e.id !== id);
     if (f.pipes) f.pipes = f.pipes.filter((pipe) => pipe.id !== id);
+    if (f.slabs) f.slabs = f.slabs.filter((slab) => slab.id !== id);
     if (f.groups) f.groups = f.groups.map(group => ({ ...group, elementIds: group.elementIds.filter(itemId => !removedIds.has(itemId)) })).filter(group => group.elementIds.length >= 2);
   }, 'Deleted element');
 }

@@ -1,5 +1,6 @@
-import type { Project, DetailKind, PipeFluid } from '$lib/models/types';
+import type { Project, DetailKind, PipeFluid, SlabKind } from '$lib/models/types';
 import { PIPE_DEFAULTS, PIPE_FLUIDS } from '$lib/works/pipes/pipes';
+import { SLAB_DEFAULTS, SLAB_KINDS } from '$lib/works/slabs/slabs';
 import { validateItemDetails, validateRetainedDetailState } from './itemDetails';
 import { refreshLegacyFurnitureCategories } from './legacyFurnitureCategories';
 import { validateCustomModelDefinitions } from './customModelDefinitions';
@@ -207,6 +208,16 @@ export function readProject(value: unknown): Project {
         point(p, `${path}.points[${i}]`); defaults(p, { z: PIPE_DEFAULTS[item.fluid as PipeFluid].z }); number(p.z, `${path}.points[${i}].z`);
       }
       strings(item, ['material'], path);
+      if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
+    });
+    if (floor.slabs !== undefined) elements('slabs', (item, path) => {
+      choice(item.kind, [...SLAB_KINDS], `${path}.kind`);
+      const usual = SLAB_DEFAULTS[item.kind as SlabKind];
+      defaults(item, { z: usual.z, thickness: usual.thickness }); number(item.z, `${path}.z`); positive(item.thickness, `${path}.thickness`);
+      if (!Array.isArray(item.points) || item.points.length < 3) fail(`${path}.points`, 'must have at least three points');
+      for (const [i, p] of item.points.entries()) point(p, `${path}.points[${i}]`);
+      if (item.build !== undefined) choice(item.build, ['concrete', 'wood'], `${path}.build`);
+      strings(item, ['texture'], path);
       if (item.work !== undefined) choice(item.work, ['demolish', 'new'], `${path}.work`);
     });
     if (floor.backgroundImage !== undefined) {

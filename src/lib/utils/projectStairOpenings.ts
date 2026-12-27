@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 import type { Floor, Point } from '$lib/models/types';
 import { currentProject } from '$lib/stores/project';
 import { stairFloors } from './stairFloors';
-import { planVoids, slabOpenings, slabRooms, stairsArrivingFromAbove, type StairOpening } from './stairOpenings';
+import { openingOutlines, planVoids, slabOpenings, slabRooms, stairsArrivingFromAbove, type StairOpening } from './stairOpenings';
 
 /** What stairs on other floors of the open project do to this floor, for exports and prints that are handed
  *  one floor (possibly a filtered copy of it). A floor that is not in the open project has none. */
@@ -14,7 +14,7 @@ function floorsFor(floor: Pick<Floor, 'id'>) {
 /** Outlines of the openings stairs cut in this floor, in plan cm. */
 export function openingOutlinesOn(floor: Pick<Floor, 'id'>): Point[][] {
   const floors = floorsFor(floor);
-  return floors ? slabOpenings(floors, floor.id).map(opening => opening.polygon) : [];
+  return floors ? openingOutlines(floors, floor.id) : [];
 }
 /** What the plan of this floor draws for stairs of other floors: voids, and Down stairs arriving from above. */
 export function stairLayerFromOtherFloors(floor: Pick<Floor, 'id' | 'walls' | 'rooms'>): { voids: StairOpening[]; arriving: StairOpening['stair'][] } {

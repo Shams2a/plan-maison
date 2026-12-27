@@ -22,9 +22,10 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** What the picture has to cover: the imported sheet and every wall, with a margin. */
-export function planBounds(floor: Pick<Floor, 'walls' | 'backgroundImage' | 'pipes'>, size?: { width: number; height: number }): PlanRegion {
+export function planBounds(floor: Pick<Floor, 'walls' | 'backgroundImage' | 'pipes' | 'slabs'>, size?: { width: number; height: number }): PlanRegion {
   const xs: number[] = [], ys: number[] = [], bg = floor.backgroundImage;
   for (const wall of floor.walls) for (const point of [wall.start, wall.end]) { xs.push(point.x); ys.push(point.y); }
+  for (const point of (floor.slabs ?? []).flatMap(slab => slab.points)) { xs.push(point.x); ys.push(point.y); }
   for (const pipe of floor.pipes ?? []) for (const point of pipe.points) { xs.push(point.x); ys.push(point.y); }
   if (bg && size) {
     const a = bg.rotation * Math.PI / 180, w = size.width * bg.scale, h = size.height * bg.scale;
@@ -74,6 +75,10 @@ export async function drawPlanPicture(project: Project, floorId?: string, region
       const from = along(wall, opening.position - half), to = along(wall, opening.position + half);
       ctx.strokeStyle = openingWork(opening, new Map([[wall.id, wall]])) === 'demolish' ? COLORS.demolish : color; ctx.lineWidth = Math.max(wall.thickness * 0.6, 4 / zoom);
       ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+    }
+    for (const slab of floor.slabs ?? []) {
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2 / zoom; ctx.setLineDash(slab.kind === 'void' ? [4 / zoom, 4 / zoom] : []);
+      ctx.beginPath(); slab.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
     }
     for (const pipe of floor.pipes ?? []) {
       ctx.strokeStyle = PIPE_COLORS[pipe.fluid]; ctx.lineWidth = Math.max(pipe.diameter / 10, 3 / zoom);

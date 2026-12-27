@@ -1,3 +1,4 @@
+import { drawSlabs } from '$lib/works/slabs/slabDraw';
 import { WORK_COLORS } from '$lib/works/status';
 import { getEntourageImage } from './entourageImages';
 import { roomHoles, traceRoomRings } from './roomNesting';
@@ -1511,6 +1512,15 @@ export function drawRooms(
     else { ctx.strokeStyle='#64748b'; ctx.lineWidth=1; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]); }
 
     if (!room.floorOpening) drawRoomFloorPattern(cs, room, screenPoly, screenHoles);
+  }
+  // Drawn slabs lie on the rooms' floor, under every room's name and size.
+  drawSlabs(cs, floor, (texture, ring) => drawRoomFloorPattern(cs, { floorTexture: texture } as Room, ring));
+  for (let ri = 0; ri < detectedRooms.length; ri++) {
+    const room = detectedRooms[ri];
+    const poly = roomPolygons[ri];
+    if (poly.length < 3) continue;
+    const screenPoly = poly.map(p => wts(cs, p.x, p.y));
+    const screenHoles = holes[ri].map(ring => ring.map(p => wts(cs, p.x, p.y)));
 
     const isSelected = currentSelectedRoomId === room.id;
     if (isSelected) {

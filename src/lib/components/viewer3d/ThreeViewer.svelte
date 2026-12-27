@@ -23,13 +23,14 @@
   import { buildRoomSurfaces } from '$lib/utils/viewer3d/sceneRooms';
   import { addFloorLabel, buildArrivingStairs, buildColumns, buildFloorIntoGroup, buildStairwellBelow } from '$lib/utils/viewer3d/sceneFloors';
   import { stairCuts } from '$lib/utils/stairOpenings';
-  import { assembleFloorStack, stackedFloorOccludes, type StackedFloorsStyle } from '$lib/utils/floorStack';
+  import { assembleFloorStack, stackedFloorMaterial, stackedFloorOccludes, type StackedFloorsStyle } from '$lib/utils/floorStack';
   import { setFloorCameraPose } from '$lib/utils/floorCamera';
   import { orbitMouseButtons } from '$lib/utils/orbitMouseButtons';
   import { frameScene } from '$lib/utils/frameScene';
   import { updateOrbitDamping } from '$lib/utils/orbitDamping';
   import { portableRenderSceneJSON } from '$lib/utils/portableRenderScene';
   import { shownFloor, shownProject } from '$lib/works/shownFloor';
+  import { buildSlabs } from '$lib/works/slabs/slabScene';
   import { buildPipes } from '$lib/works/pipes/pipeScene';
   import { tintWorks } from '$lib/works/scene';
   import { floorAtPhase } from '$lib/works/status'; import { worksFloor } from '$lib/works/worksFloor';
@@ -965,6 +966,7 @@
 
     // Columns
     buildColumns(floor, wallGroup);
+    buildSlabs(floor, wallGroup, stairCuts(stairFloors(get(currentProject), floor.id), floor.id).floor);
     tintWorks(floor, wallGroup);
     buildPipes(floor, wallGroup);
 
@@ -1003,6 +1005,7 @@
       // Each floor with its own building's floors: its stairs rise to, and open, floors of that building only.
       // They have no works colours, so with works in view they stand as finished.
       buildFloorIntoGroup(floorAtPhase(floor, 'after'), group, offset, otherFloorsStyle, stairFloors(project, floor.id));
+      buildSlabs(floorAtPhase(floor, 'after'), group, stairCuts(stairFloors(project, floor.id), floor.id).floor, offset, stackedFloorMaterial(otherFloorsStyle));
       buildPipes(floorAtPhase(floor, 'after'), group, offset);
       // Picking and placement treat solid floors as covering what lies behind them.
       group.traverse(object => { object.userData.stackedFloor = true; });

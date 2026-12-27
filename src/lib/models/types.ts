@@ -264,6 +264,27 @@ export interface Pipe {
   work?: 'demolish' | 'new';
 }
 
+export type SlabKind = 'ground' | 'floor' | 'mezzanine' | 'terrace' | 'void';
+/**
+ * A floor slab drawn on the plan, or a `void`: the hole cut for a stair or a double height. A void opens the slabs whose
+ * top is at its own `z`, and the rooms' floor when that is the storey's.
+ */
+export interface Slab {
+  id: string;
+  kind: SlabKind;
+  points: Point[];
+  /** Height of the top above the storey's floor surface, in cm. */
+  z: number;
+  /** In cm; not used for a void. */
+  thickness: number;
+  /** What it is built of: concrete is counted in m³. */
+  build?: 'concrete' | 'wood';
+  /** Finish, from the floor materials of the rooms. */
+  texture?: string;
+  /** Works status, as for walls. */
+  work?: 'demolish' | 'new';
+}
+
 export interface Floor {
   id: string;
   name: string;
@@ -288,6 +309,8 @@ export interface Floor {
   entourage?: EntourageItem[];
   /** Web editor only: the plumbing layer (src/lib/works/pipes/). Absent when nothing was drawn. */
   pipes?: Pipe[];
+  /** Web editor only: drawn slabs and voids (src/lib/works/slabs/). Absent when nothing was drawn. */
+  slabs?: Slab[];
   /** The building this floor stands in (see Building); absent (or, in a host's file, anything but nonempty text) = the first building. A site's id marks the plot's own floor. */
   buildingId?: string;
   /**

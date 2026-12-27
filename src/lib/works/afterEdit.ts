@@ -15,9 +15,9 @@ import { near, openingPoint, openingsOf, sameBuild, sameOpening, samePlace, same
 /** The copy left behind is named after the element: a room keeps its name in Before (see roomDetection's boundaryKey). */
 const LEFT = '~was';
 type Item = { id: string; work?: WorkStatus };
-const LOOSE = ['furniture', 'stairs', 'columns', 'pipes'] as const;
+const LOOSE = ['furniture', 'stairs', 'columns', 'pipes', 'slabs'] as const;
 /** What a loose object is made of; anything else about it is finish. */
-const FINISH = new Set(['id', 'work', 'color', 'material', 'details', 'locked', 'sourceCategory']);
+const FINISH = new Set(['id', 'work', 'color', 'material', 'texture', 'details', 'locked', 'sourceCategory']);
 const shape = (item: object) => JSON.stringify(Object.entries(item).filter(([key, value]) => !FINISH.has(key) && value !== undefined).sort(([a], [b]) => a < b ? -1 : 1));
 
 function sameWall(a: Wall, b: Wall): boolean {
@@ -43,7 +43,7 @@ export function recordAfterEdit(floor: Floor, previous: Floor): void {
 }
 
 /** The floor without anything built or placed on it: what stood there before the storey was added. */
-export const emptied = (floor: Floor): Floor => ({ ...floor, walls: [], doors: [], windows: [], furniture: [], stairs: [], columns: [], pipes: [], roof: undefined, roofBefore: undefined });
+export const emptied = (floor: Floor): Floor => ({ ...floor, walls: [], doors: [], windows: [], furniture: [], stairs: [], columns: [], pipes: [], slabs: [], roof: undefined, roofBefore: undefined });
 
 /** Whether Before has anything on this floor: a storey the works add has nothing there. */
 export const standsBefore = (floor: Floor) => [...floor.walls, ...openingsOf(floor), ...LOOSE.flatMap(key => (floor[key] ?? []) as Item[])].some(item => item.work !== 'new');

@@ -10,6 +10,7 @@ import { drawnWallEnd } from '$lib/utils/wallClearSpan';
 import { connectedWallEndpoints } from '$lib/utils/wallEditing';
 import { followingEndpoints } from '$lib/utils/wallLock';
 import { canJoin } from '$lib/works/status';
+import { slabCorners } from '$lib/works/slabs/slabTool';
 
 // Closing a chain back to its first point must not lay a wall along an existing one: after a
 // single segment A→B, or a straight run A→M→C, the closing wall would lie on top of the chain and
@@ -64,6 +65,10 @@ export function magneticSnap(ed: Editor2D, p: Point, excludeWallIds?: Set<string
       }
     }
   }
+  for (const corner of slabCorners(ed)) {
+    const d = Math.hypot(p.x - corner.x, p.y - corner.y);
+    if (d < bestDist) { bestDist = d; best = { x: corner.x, y: corner.y, snappedToEndpoint: true }; }
+  }
   // Second pass: snap to nearest point on wall segments (lower priority, only if no endpoint snap)
   if (!best.snappedToEndpoint) {
     const wallSnapThreshold = (MAGNETIC_SNAP + 10) / ed.zoom;
@@ -116,7 +121,7 @@ function alignToCorners(ed: Editor2D, start: Point, end: Point): Point {
   const along = Math.abs(end.y - start.y) < 1e-6 ? 'x' : Math.abs(end.x - start.x) < 1e-6 ? 'y' : null;
   if (!along) return end;
   let best = ALIGN_SNAP / ed.zoom, value = end[along];
-  for (const wall of ed.currentFloor.walls) for (const corner of [wall.start, wall.end]) {
+  for (const corner of [...ed.currentFloor.walls.flatMap(wall => [wall.start, wall.end]), ...slabCorners(ed)]) {
     const distance = Math.abs(corner[along] - end[along]);
     if (distance < best && Math.abs(corner[along] - start[along]) > 1) { best = distance; value = corner[along]; }
   }
@@ -157,5 +162,5 @@ export function typedWallLengthCm(ed: Editor2D): number | null {
 export function applyTypedWallLength(ed: Editor2D, endPt: Point): Point {
   const lenCm = typedWallLengthCm(ed);
   if (!ed.wallStart || lenCm === null) return endPt;
-  return drawnWallEnd(ed.wallStart, endPt, lenCm, ed.currentFloor?.walls ?? [], ed.dimSettings.wallMeasureMode);
+  return drawnWallEnd(ed.wallStart, endPt, lenCm, ed.currentTool === 'wall' ? ed.currentFloor?.walls ?? [] : [], ed.dimSettings.wallMeasureMode);
 }

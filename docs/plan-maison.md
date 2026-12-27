@@ -72,6 +72,20 @@ Limites :
 - Les meubles déplacés ou retirés ne sont pas comptés dans les quantités.
 - Le plan ne sait pas quels murs sont porteurs.
 
+## Dessiner une dalle
+
+**Construire → Dessiner une dalle**, puis choisir le type : terre-plein, plancher, mezzanine, terrasse ou trémie.
+
+- Cliquer chaque angle, comme pour un mur : le tracé accroche les murs, et on peut taper une longueur. La zone se remplit au fur et à mesure.
+- Pour finir, cliquer sur le premier point, double-cliquer ou appuyer sur Entrée. Retour arrière enlève le dernier angle, Échap abandonne.
+- Les propriétés règlent l'épaisseur, la hauteur du dessus, la structure (béton ou bois), le revêtement et le statut de travaux.
+- Glisser un angle change la forme, glisser le milieu déplace la dalle avec ses trémies.
+- Une **trémie** est un trou. Elle perce les dalles posées à la même hauteur qu'elle et, à hauteur 0, le plancher du niveau.
+- Une **mezzanine** est en pointillés sur le plan. Ses propriétés donnent la hauteur libre dessous.
+- **Quantités** donne les surfaces à créer, à démolir et en place, et le volume quand la dalle est en béton. Les dalles apparaissent en 3D, dans les coupes et dans les exports.
+
+Une dalle ne suit pas un mur qu'on déplace : il faut glisser ses angles. L'épaisseur, la portée et l'ouverture d'une trémie dans un plancher existant sont à faire valider par un professionnel.
+
 ## Tracer la plomberie
 
 **Construire → Dessiner un tuyau**, puis choisir eau froide (bleu), eau chaude (rouge) ou évacuation (brun) et le diamètre.

@@ -29,9 +29,9 @@ export const keyCursorWall = (ed: Editor2D) => ed.keyCursorSpot ? ed.currentFloo
 export function keyCursorPoint(ed: Editor2D): { point: Point; on?: 'wall' | 'corner' } {
   const raw = ed.keyCursorAt ?? { x: ed.camX, y: ed.camY };
   if (onWallTool(ed)) return { point: raw, on: keyCursorWall(ed) ? 'wall' : undefined };
-  if (ed.currentTool === 'wall' || ed.annotating) {
+  if (ed.currentTool === 'wall' || ed.currentTool === 'slab' || ed.annotating) {
     const magnet = magneticSnap(ed, raw);
-    const point = ed.currentTool === 'wall' ? snapWallEndPoint(ed, raw) : magnet;
+    const point = !ed.annotating ? snapWallEndPoint(ed, raw) : magnet;
     const held = Math.hypot(point.x - magnet.x, point.y - magnet.y) < 0.01;
     return { point: { x: point.x, y: point.y }, on: held && magnet.snappedToEndpoint ? 'corner' : held && magnet.snappedToWall ? 'wall' : undefined };
   }
@@ -144,13 +144,15 @@ export function keyCursorKey(ed: Editor2D, e: KeyboardEvent): boolean {
   }
   // A typed length (handled by onKeyDown) runs toward the cursor. A cursor still on the wall's start gives no
   // direction, so the wall, and its preview while the digits are typed, takes that of the last arrow pressed.
-  if (ed.keyCursorOn && ed.currentTool === 'wall' && ed.wallStart && (e.key === 'Enter' || /^[0-9.,]$/.test(e.key))
+  if (ed.keyCursorOn && (ed.currentTool === 'wall' || ed.currentTool === 'slab') && ed.wallStart && (e.key === 'Enter' || /^[0-9.,]$/.test(e.key))
     && Math.hypot(ed.mousePos.x - ed.wallStart.x, ed.mousePos.y - ed.wallStart.y) < 1) ed.mousePos = headingPoint(ed.wallStart, ed.keyCursorHeading);
   // Enter and Escape stay with whatever control has focus; they are the plan's only while it has it.
   if ((target !== ed.canvas && target !== document.body) || e.ctrlKey || e.metaKey || e.altKey) return false;
   // Space is not a second Enter: it is hold-to-pan, also while the keyboard cursor shows.
   if (e.key === 'Enter') {
-    if (e.key === 'Enter' && ed.currentTool === 'wall' && ed.wallStart && typedWallLengthCm(ed) !== null) return false;
+    if (e.key === 'Enter' && (ed.currentTool === 'wall' || ed.currentTool === 'slab') && ed.wallStart && typedWallLengthCm(ed) !== null) return false;
+    // With the pointer, Enter closes the slab being drawn.
+    if (ed.currentTool === 'slab' && ed.wallStart && !ed.keyCursorOn) return false;
     e.preventDefault();
     if (e.repeat) return true;
     if (ed.keyCursorOn) keyCursorClick(ed, e.shiftKey);

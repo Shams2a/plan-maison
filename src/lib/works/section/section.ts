@@ -8,7 +8,8 @@ import { ceilingHeightAt, roomCeilingPlane } from '$lib/utils/roomCeilingPlane';
 import { resolveRoomGeometry } from '$lib/utils/roomDetection';
 import { roomHoles } from '$lib/utils/roomNesting';
 import { stairRises, stairSpan } from '$lib/utils/stairLevels';
-import { stairCuts, stairOutline } from '$lib/utils/stairOpenings';
+import { slabCuts } from '../slabs/slabs';
+import { slabOpenings, stairCuts, stairOutline } from '$lib/utils/stairOpenings';
 import { stairFlights, stairIsFlipped } from '$lib/utils/stairPlanGeometry';
 import { winderLayout } from '$lib/utils/stairWinder';
 import { pathOpening, roomCeilingHeight, wallPathProfile, wallProfileSpans, type WallOpening } from '$lib/utils/wallProfiles';
@@ -301,7 +302,7 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
 
   for (const { floor, elevation } of floorElevations(floors)) {
     // A storey that is not there in this state of the house has no floor level to show.
-    if (![floor.walls, floor.stairs, floor.columns, floor.furniture, floor.pipes].some(items => items?.length)) continue;
+    if (![floor.walls, floor.stairs, floor.columns, floor.furniture, floor.pipes, floor.slabs].some(items => items?.length)) continue;
     levels.add(elevation);
     const gap = below ? elevation - below.top : NaN;
     let slab = floor.slabThickness ?? DEFAULT_SLAB;
@@ -312,9 +313,19 @@ export function drawSection(floors: Floor[], line: SectionLine, show: { furnitur
     for (const wall of floor.walls) addWall(wall, floor, elevation, slab, walls, spansOfWalls);
 
     const geometry = resolveRoomGeometry(floor), holes = roomHoles(geometry.map(item => item.polygon)), stairs = stairCuts(floors, floor.id).floor.map(ring => crossings(ring.map(at))).flat();
+    const slabs = floor.slabs ?? [], laid: [number, number][] = [], stairRings = slabOpenings(floors, floor.id).map(opening => opening.polygon);
+    for (const item of slabs) {
+      if (item.kind === 'void') continue;
+      const cuts = slabCuts(item, slabs, stairRings).map(ring => crossings(ring.map(at))).flat(), top = elevation + item.z, bottom = top - item.thickness, spans = crossings(item.points.map(at));
+      for (const [from, to] of without(spans, cuts)) cut.push({ kind: 'slab', id: item.id, points: [{ u: from, z: bottom }, { u: to, z: bottom }, { u: to, z: top }, { u: from, z: top }], ...item.work && { work: item.work } });
+      if (!item.z) laid.push(...spans);
+      faces.push(...sides(upright(item.points, bottom, top), { kind: 'slab', id: item.id, ...item.work && { work: item.work } }));
+      if (item.z) levels.add(top);
+    }
     geometry.forEach(({ room, polygon }, i) => {
       const spans = without(crossings(polygon.map(at)), holes[i].flatMap(hole => crossings(hole.map(at))));
-      if (!room.floorOpening) for (const [from, to] of without(spans, stairs)) {
+      // Where a slab was drawn, it is the floor.
+      if (!room.floorOpening) for (const [from, to] of without(without(spans, stairs), laid)) {
         cut.push({ kind: 'slab', points: [{ u: from, z: elevation - slab }, { u: to, z: elevation - slab }, { u: to, z: elevation }, { u: from, z: elevation }] });
       }
       const level = roomCeilingHeight(room.walls, standing), plane = level === undefined ? roomCeilingPlane(room.walls, standing) : undefined;

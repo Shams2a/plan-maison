@@ -1,3 +1,4 @@
+import { drawSlabs, slabsSvg } from '$lib/works/slabs/slabDraw';
 import { drawPipes } from '$lib/works/pipes/pipeDraw';
 import { PIPE_COLORS } from '$lib/works/pipes/pipes';
 import { WORK_COLORS } from '$lib/works/status';
@@ -138,11 +139,16 @@ function extendBoundsForStairs(floor: Floor, bounds: { minX: number; minY: numbe
   bounds.maxX=Math.max(bounds.maxX,b.maxX); bounds.maxY=Math.max(bounds.maxY,b.maxY);
 }
 
-function extendBoundsForColumns(floor: Floor, bounds: { minX: number; minY: number; maxX: number; maxY: number }) {
+function extendBoundsForColumnsAndSlabs(floor: Floor, bounds: { minX: number; minY: number; maxX: number; maxY: number }) {
   for (const column of floor.columns ?? []) {
     const b = columnPlanBounds(column);
     bounds.minX = Math.min(bounds.minX, b.minX); bounds.minY = Math.min(bounds.minY, b.minY);
     bounds.maxX = Math.max(bounds.maxX, b.maxX); bounds.maxY = Math.max(bounds.maxY, b.maxY);
+  }
+  // A terrace lies outside the walls.
+  for (const p of (floor.slabs ?? []).flatMap(slab => slab.points)) {
+    bounds.minX = Math.min(bounds.minX, p.x); bounds.minY = Math.min(bounds.minY, p.y);
+    bounds.maxX = Math.max(bounds.maxX, p.x); bounds.maxY = Math.max(bounds.maxY, p.y);
   }
 }
 
@@ -239,7 +245,7 @@ export async function exportAsPNG(canvas: HTMLCanvasElement | null, project?: Pr
       }
       extendBoundsForOpenings(floor, bounds);
       if (visibility.roomLabels) extendBoundsForRoomLabels(floor, bounds);
-      extendBoundsForColumns(floor, bounds);
+      extendBoundsForColumnsAndSlabs(floor, bounds);
       extendBoundsForStairs(floor, bounds);
       extendBoundsForText(floor, bounds);
       extendBoundsForDimensions(floor, bounds);
@@ -264,6 +270,8 @@ export async function exportAsPNG(canvas: HTMLCanvasElement | null, project?: Pr
       ctx.fillStyle = 'white';
       ctx.fillRect(0, 0, w, h);
 
+      // Slabs first: the light room fills and the rooms' names lie on them.
+      drawSlabs({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor);
       // Draw room fills
       const rooms = statedRooms(floor, get(projectSettings).wallMeasureMode, [], openingOutlinesOn(floor));
       const polygons = rooms.map(room => getRoomPolygon(room, floor.walls));
@@ -381,7 +389,7 @@ export function exportAsSVG(project: Project, language: Locale = 'en', visibilit
   }
   extendBoundsForOpenings(floor, svgBounds);
   if (visibility.roomLabels) extendBoundsForRoomLabels(floor, svgBounds);
-  extendBoundsForColumns(floor, svgBounds);
+  extendBoundsForColumnsAndSlabs(floor, svgBounds);
   extendBoundsForStairs(floor, svgBounds);
   extendBoundsForText(floor, svgBounds);
   extendBoundsForDimensions(floor, svgBounds);
@@ -396,6 +404,7 @@ export function exportAsSVG(project: Project, language: Locale = 'en', visibilit
 
   let paths = '';
 
+  paths += slabsSvg(floor.slabs, p => ({ x: p.x - minX + pad, y: p.y - minY + pad }));
   // Room fills
   const rooms = statedRooms(floor, get(projectSettings).wallMeasureMode, [], openingOutlinesOn(floor));
   const polygons = rooms.map(room => getRoomPolygon(room, floor.walls));
@@ -753,7 +762,7 @@ function renderPDF(project: Project, preparedImages: ReadonlyMap<string,HTMLImag
   }
   extendBoundsForOpenings(floor, pdfBounds);
   if (visibility.roomLabels) extendBoundsForRoomLabels(floor, pdfBounds);
-  extendBoundsForColumns(floor, pdfBounds);
+  extendBoundsForColumnsAndSlabs(floor, pdfBounds);
   extendBoundsForStairs(floor, pdfBounds);
   extendBoundsForText(floor, pdfBounds);
   extendBoundsForDimensions(floor, pdfBounds);
@@ -775,6 +784,7 @@ function renderPDF(project: Project, preparedImages: ReadonlyMap<string,HTMLImag
   ctx.fillStyle = 'white';
   ctx.fillRect(0, 0, planW, planH);
 
+  drawSlabs({ ctx, width: pad * 2, height: pad * 2, zoom: 1, camX: minX, camY: minY }, floor);
   // Room fills
   const rooms = statedRooms(floor, get(projectSettings).wallMeasureMode, [], openingOutlinesOn(floor));
   const polygons = rooms.map(room => getRoomPolygon(room, floor.walls));

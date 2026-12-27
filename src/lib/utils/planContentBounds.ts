@@ -20,7 +20,7 @@ type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 export function hasPlanContent(floor: Floor): boolean {
   return !!floor.backgroundImage || [floor.walls, floor.furniture, floor.stairs,
     floor.columns, floor.entourage, floor.measurements, floor.annotations,
-    floor.textAnnotations, floor.pipes].some(items => !!items?.length);
+    floor.textAnnotations, floor.pipes, floor.slabs].some(items => !!items?.length);
 }
 
 /** Finite plan geometry used by Fit, including floors without walls. */
@@ -55,6 +55,7 @@ export function planContentBounds(floor: Floor, options: {
     point(x - dx, y - dy); point(x + dx, y + dy);
   }
   for (const wall of floor.walls) add(wallPlanBounds(wall));
+  for (const p of (floor.slabs ?? []).flatMap(slab => slab.points)) rectangle(p.x, p.y, 1, 1, 0);
   for (const p of (floor.pipes ?? []).flatMap(pipe => pipe.points)) rectangle(p.x, p.y, 20, 20, 0);
   for (const [kind, openings] of [['door',floor.doors ?? []],['window',floor.windows ?? []]] as const) {
     for (const opening of openings) {

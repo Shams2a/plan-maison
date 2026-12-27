@@ -9,7 +9,8 @@ import { floorAtPhase, openingWork, projectAtPhase, type WorkPhase, type WorkSta
 import { worksFloor } from './worksFloor';
 import { hasRoofWorks } from './roof/roof';
 import { roofArea, roofParts } from './roof/roofParts';
-import { slabOpenings } from '$lib/utils/stairOpenings';
+import { slabQuantities, type SlabQuantity } from './slabs/slabs';
+import { openingOutlines, slabOpenings } from '$lib/utils/stairOpenings';
 import { floorsOfBuilding } from '$lib/utils/buildings';
 import { overlapping } from '$lib/utils/polygonCut';
 
@@ -34,6 +35,8 @@ export interface FloorQuantities {
   roof: { before: number; after: number; demolished: number; built: number };
   /** Metres of pipe by fluid, diameter in mm and works status, vertical parts included. */
   pipes: PipeQuantity[];
+  /** Drawn slabs, and the voids to open or fill in. */
+  slabs: SlabQuantity[];
 }
 export type WorkTotals = Omit<FloorQuantities, 'floorId' | 'name'>;
 export interface WorkQuantities { units: 'metres'; floors: FloorQuantities[]; totals: WorkTotals }
@@ -70,10 +73,19 @@ function openingQuantities(floor: Floor, status: WorkStatus): OpeningQuantities 
   return { count: items.length, area: items.reduce((sum, item) => sum + openingArea(item, walls.get(item.wallId)!) / 1e4, 0) };
 }
 
-/** Between the wall faces, without the holes stairs cut: the area the plan writes in each room. */
+/** Each storey as it stands before and after, with the openings of its stairs, to measure its slabs. */
+function slabFloors(project: Project, floors: readonly Floor[]) {
+  if (!floors.some(floor => floor.slabs?.length)) return [];
+  const states = { before: projectAtPhase(project, 'before'), after: projectAtPhase(project, 'after') };
+  const stairs = (state: 'before' | 'after', id: string) => slabOpenings(floorsOfBuilding(states[state], id), id).map(opening => opening.polygon);
+  return floors.map(floor => ({ floor, before: states.before.floors.find(item => item.id === floor.id)!, after: states.after.floors.find(item => item.id === floor.id)!,
+    stairs: { before: stairs('before', floor.id), after: stairs('after', floor.id) } }));
+}
+
+/** Between the wall faces, without the holes stairs and voids cut: the area the plan writes in each room. */
 function floorArea(project: Project, floorId: string, phase: WorkPhase): { area: number | null; rooms: number } {
   const shown = projectAtPhase(project, phase), floor = shown.floors.find(item => item.id === floorId)!;
-  const openings = slabOpenings(floorsOfBuilding(shown, floorId), floorId).map(opening => opening.polygon);
+  const openings = openingOutlines(floorsOfBuilding(shown, floorId), floorId);
   const faces = resolveRoomGeometry(floor), holes = roomHoles(faces.map(face => face.polygon));
   let area: number | null = 0;
   faces.forEach((face, i) => {
@@ -90,7 +102,7 @@ function roofQuantities(floor: Floor): FloorQuantities['roof'] {
   return { before, after, demolished: changes ? before : 0, built: changes ? after : 0 };
 }
 
-function floorQuantities(project: Project, source: Floor): Omit<WorkTotals, 'pipes'> {
+function floorQuantities(project: Project, source: Floor): Omit<WorkTotals, 'pipes' | 'slabs'> {
   const floor = worksFloor(source), before = floorArea(project, floor.id, 'before'), after = floorArea(project, floor.id, 'after'), built = wallQuantities(floor, 'new');
   return {
     demolished: wallQuantities(floor, 'demolish'), built: { ...built, faces: built.area * 2 },
@@ -117,8 +129,8 @@ export function workQuantities(project: Project): WorkQuantities {
   const floors = project.floors.map(floor => ({ floor, totals: floorQuantities(project, floor) }));
   return {
     units: 'metres',
-    floors: floors.map(({ floor, totals }) => ({ floorId: floor.id, name: floor.name, ...rounded(totals), pipes: pipeQuantities([floor]) })),
-    totals: { ...rounded(floors.map(item => item.totals).reduce(add)), pipes: pipeQuantities(project.floors) },
+    floors: floors.map(({ floor, totals }) => ({ floorId: floor.id, name: floor.name, ...rounded(totals), pipes: pipeQuantities([floor]), slabs: slabQuantities(slabFloors(project, [floor])) })),
+    totals: { ...rounded(floors.map(item => item.totals).reduce(add)), pipes: pipeQuantities(project.floors), slabs: slabQuantities(slabFloors(project, project.floors)) },
   };
 }
 
@@ -130,6 +142,7 @@ export function listWorks(project: Project) {
       ...floor.walls.filter(wall => wall.work).map(wall => ({ floorId: floor.id, kind: 'wall', id: wall.id, work: wall.work! })),
       ...(['stairs', 'columns'] as const).flatMap(key => (floor[key] ?? []).filter(item => item.work).map(item => ({ floorId: floor.id, kind: key.slice(0, -1), id: item.id, work: item.work! }))),
       ...roofParts(floor).filter(part => part.work).map(part => ({ floorId: floor.id, kind: 'roof', id: floor.id, work: part.work! })),
+      ...(floor.slabs ?? []).filter(slab => slab.work).map(slab => ({ floorId: floor.id, kind: slab.kind === 'void' ? 'void' : 'slab', id: slab.id, work: slab.work! })),
       ...(floor.pipes ?? []).filter(pipe => pipe.work).map(pipe => ({ floorId: floor.id, kind: 'pipe', id: pipe.id, work: pipe.work! })),
       ...(['doors', 'windows'] as const).flatMap(key => (floor[key] as (Door | Window)[]).flatMap(item => {
         const work = openingWork(item, walls);

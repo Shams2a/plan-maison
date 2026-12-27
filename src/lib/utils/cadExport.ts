@@ -108,6 +108,12 @@ export function exportDXF(project: Project, language: Locale = 'en', visibility:
   }
 
   // One layer per fluid; in the works view what goes and what comes are apart.
+  const slabLayers = new Set<string>();
+  for (const slab of floor.slabs ?? []) {
+    const layer = `${slab.kind === 'void' ? 'FLOOR_OPENINGS' : 'SLABS'}${slab.work ? `_${slab.work.toUpperCase()}` : ''}`;
+    if (!slabLayers.has(layer)) { d.addLayer(layer, slab.kind === 'void' ? 6 : 8, slab.work === 'demolish' ? 'DASHED' : 'CONTINUOUS'); slabLayers.add(layer); }
+    d.setActiveLayer(layer); d.drawPolyline(slab.points.map(p => [p.x, -p.y]), true);
+  }
   const pipeLayers = new Set<string>();
   for (const pipe of floor.pipes ?? []) {
     const layer = `PIPES_${pipe.fluid.toUpperCase()}${pipe.work ? `_${pipe.work.toUpperCase()}` : ''}`;

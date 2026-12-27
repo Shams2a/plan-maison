@@ -1,6 +1,7 @@
 // The pointer moving over the plan and being released: every drag in progress follows it here
 // (onMouseMove) and is finished here (onMouseUp). Moved out of FloorPlanCanvas.svelte unchanged;
 // what is being dragged is the component's state, reached through the context.
+import { slabAt } from '$lib/works/slabs/slabs';
 import type { DimensionLine, Editor2D } from './context';
 import type { Point } from '$lib/models/types';
 import { canvasPressed } from '$lib/stores/panelState';
@@ -33,11 +34,12 @@ export function lookSelectAt(ed: Editor2D, e: MouseEvent) {
   const hit = findColumnAt(ed, wp) || findStairAt(ed, wp) || findFurnitureAt(ed, wp) ||
     findEntourageAt(wp, ed.currentFloor.entourage, d => entourageAspect(d, ed.customEntourageDefs)) ||
     findDoorAt(ed, wp) || findWindowAt(ed, wp) || findWallAt(ed, wp);
-  const room = hit ? null : findRoomLabelAt(ed, wp) ?? findRoomAt(ed, wp);
+  const label = hit ? null : findRoomLabelAt(ed, wp), slab = hit || label ? undefined : slabAt(ed.currentFloor.slabs, wp);
+  const room = hit || slab ? null : label ?? findRoomAt(ed, wp);
   clearAuxiliarySelection(ed);
   northArrowSelected.set(false);
   selectedElementIds.set(new Set());
-  selectedElementId.set(hit?.id ?? null);
+  selectedElementId.set((hit ?? slab)?.id ?? null);
   selectedRoomId.set(room?.id ?? null);
 }
 
