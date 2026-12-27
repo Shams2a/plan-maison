@@ -130,6 +130,17 @@
       "provenanceStatus": "documented-locally-not-source-byte-verified"
     },
     {
+      "path": "static/textures/floor-paving.webp",
+      "bytes": 12814,
+      "sha256": "957e802afd2238f01679efa98cd8f8f786a864e71575ef56e17be6d6f9331471",
+      "materialIds": [
+        "paving"
+      ],
+      "sourceAssetId": null,
+      "creditsPath": "static/textures/CREDITS.md",
+      "provenanceStatus": "generated-for-this-project"
+    },
+    {
       "path": "static/textures/floor-porcelain.webp",
       "bytes": 513432,
       "sha256": "8d681202ab8d84af3ba26030407f1d0f5a9fa40c254ebc1b40605a4dbf7b75ce",

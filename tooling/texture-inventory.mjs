@@ -12,14 +12,19 @@ export function textureInventory(root) {
     if (records.has(match[1])) throw new Error(`Duplicate texture credit: ${match[1]}`);
     records.set(match[1], match[2]);
   }
+  // Drawn by a script for this project: no source asset.
+  for (const match of credits.matchAll(/^- `([^`]+)` — generated for this project$/gm)) {
+    if (records.has(match[1])) throw new Error(`Duplicate texture credit: ${match[1]}`);
+    records.set(match[1], null);
+  }
   const files = readdirSync(new URL('static/textures/', root)).filter(file => /\.(webp|png|jpe?g)$/i.test(file)).sort();
   const inventory = files.map(file => {
     const sourceAssetId = records.get(file);
-    if (!sourceAssetId) throw new Error(`Missing texture credit: ${file}`);
+    if (sourceAssetId === undefined) throw new Error(`Missing texture credit: ${file}`);
     const path = `static/textures/${file}`, bytes = readFileSync(new URL(path, root));
     const materialIds = mappings.filter(([, mappedFile]) => mappedFile === file).map(([id]) => id);
     return { path, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
-      materialIds, sourceAssetId, creditsPath, provenanceStatus: 'documented-locally-not-source-byte-verified' };
+      materialIds, sourceAssetId, creditsPath, provenanceStatus: sourceAssetId ? 'documented-locally-not-source-byte-verified' : 'generated-for-this-project' };
   });
   for (const file of records.keys()) {
     if (!files.includes(file)) throw new Error(`Credited texture is missing: ${file}`);

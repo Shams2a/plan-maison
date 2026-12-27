@@ -1,6 +1,6 @@
 # Texture Credits
 
-All textures from [ambientCG](https://ambientcg.com/) — CC0 1.0 Universal (Public Domain), except `floor-paving.webp`, generated for this project.
+All textures from [ambientCG](https://ambientcg.com/) — CC0 1.0 Universal (Public Domain), except those marked as generated for this project.
 
 ## Wall Textures
 - `brick.webp` — Bricks097 (1K Color)
@@ -25,5 +25,6 @@ All textures from [ambientCG](https://ambientcg.com/) — CC0 1.0 Universal (Pub
 - `floor-concrete.webp` — Concrete034 (1K Color)
 - `floor-slate.webp` — Rock030 (1K Color)
 - `floor-vinyl.webp` — WoodFloor024 (1K Color)
+- `floor-paving.webp` — generated for this project
 
 Distributed as WebP at the original pixel dimensions, encoded with `cwebp -q 82 -m 6 -metadata none`. Source artwork and licenses are unchanged.
