@@ -15,8 +15,19 @@ function isNotch(e: WheelEvent, lines: boolean): boolean {
   if (e.deltaX || /Firefox\//.test(navigator.userAgent)) return false;
   const notches = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
   if (notches === undefined) return Math.abs(e.deltaY) >= 100;
+  if (/AppleWebKit\//.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent)) return isSafariNotch(e.deltaY);
   // A trackpad reports three times its pixels here, rounded; a wheel reports whole notches of 120.
   return notches !== 0 && notches % 120 === 0 && Math.abs(Math.abs(notches) - Math.abs(e.deltaY) * 3) > 3;
+}
+
+/**
+ * Safari's wheelDelta is three times the pixels for a mouse as well, so only the pixels tell them apart. A mouse gives
+ * 40 px a line, in lines that macOS counts in 1/65536ths (its smallest notch is 4.000244140625 px); a trackpad gives
+ * whole pixels, and never starts a swipe with 100 of them.
+ */
+function isSafariNotch(deltaY: number): boolean {
+  const steps = deltaY / 40 * 65536;
+  return Math.abs(deltaY) >= 100 || (!Number.isInteger(deltaY) && Math.abs(steps - Math.round(steps)) < 0.05);
 }
 
 /** Reads the wheel events of one view in order: a started swipe stays a swipe until it stops. */

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { turnWheel } from './wheel';
 
 // Issue #161: Settings > Appearance > Navigation > "Keep the view when changing floors". Off (the
 // default), another floor shows its own view: the plan fits an unseen floor and restores a seen
@@ -101,7 +102,7 @@ test('the plan keeps its pan and zoom across floors only with the option on', as
   // On: zoom in, and the other floor shows the same place at the same zoom.
   await keepView(page, true);
   await page.mouse.move(panned.x - 200, panned.y + 150);
-  await page.mouse.wheel(0, -300);
+  await turnWheel(page, -300);
   await expect.poll(zoom).not.toBe(fittedZoom);
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const zoomed = (await note())!, zoomedIn = await zoom();

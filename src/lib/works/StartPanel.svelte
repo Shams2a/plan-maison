@@ -5,10 +5,14 @@
   import { w } from './messages';
 
   // The three ways to begin, shown while the whole house is still empty and nothing is in hand.
+  // It leaves while a room or an object is dragged from the side panel, or it would catch the drop on the plan under it.
+  let dragging = $state(false);
   const empty = $derived(!!$currentProject && !!$activeFloor && $currentProject.floors.every(floor => !hasPlanContent(floor)));
-  const shown = $derived(empty && !!$importChoices && $selectedTool === 'select' && !$placingFurnitureId && $pdfProgress.step === 'idle');
+  const shown = $derived(empty && !!$importChoices && $selectedTool === 'select' && !$placingFurnitureId && $pdfProgress.step === 'idle' && !dragging);
   const choice = 'flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-left hover:border-blue-400 hover:bg-blue-50';
 </script>
+
+<svelte:window ondragstart={() => dragging = true} ondragend={() => dragging = false} ondrop={() => dragging = false} />
 
 {#snippet option(icon: string, name: string, help: string, act: () => void)}
   <button type="button" class={choice} onclick={act}>

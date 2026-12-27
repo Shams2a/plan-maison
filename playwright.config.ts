@@ -1,5 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Most of these specs come from openPlan3D and check its tools: they run with "Show all tools" on and with
+// openPlan3D's 25 cm grid and centreline lengths. What a new visitor of Plan maison sees instead (a simple bar,
+// 1 cm, lengths between the walls) has its own spec, tests/browser/plan-maison-defaults.spec.ts.
+const openPlanSettings = [
+  { name: 'planMaison.allTools', value: '1' },
+  { name: 'planMaison.defaults', value: '2' },
+  { name: 'o3d_settings', value: JSON.stringify({ wallMeasureMode: 'centerline', gridSize: 25 }) },
+];
+
 // Use the real Node production build. Each test gets an empty browser profile;
 // no credentials or Firebase services are needed.
 export default defineConfig({
@@ -19,6 +28,14 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4188',
     viewport: { width: 1440, height: 900 },
+    storageState: {
+      cookies: [],
+      origins: [4188, 4189, 4191].map(port => ({
+        origin: `http://127.0.0.1:${port}`,
+        // The embedded editor (4191) must leave o3d_ keys alone, and its tests check that there are none.
+        localStorage: openPlanSettings.filter(item => port !== 4191 || !item.name.startsWith('o3d_')),
+      })),
+    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

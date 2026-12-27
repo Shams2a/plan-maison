@@ -85,7 +85,7 @@ test('the Snap step button reads Off while Snap to Grid is off, and S still pick
 });
 
 test('the snap step reads in inches when the plan uses feet and inches', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('o3d_settings', JSON.stringify({ units: 'imperial' })));
+  await page.addInitScript(() => localStorage.setItem('o3d_settings', JSON.stringify({ units: 'imperial', gridSize: 25 })));
   await page.goto('/editor');
   const step = page.getByTitle('Switch snap step: 9.8" grid or 3.9" (S)', { exact: true });
   await expect(step).toHaveText('9.8"');

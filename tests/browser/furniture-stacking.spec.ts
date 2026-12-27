@@ -48,6 +48,7 @@ test('a smaller item rests on a larger one when placed or dragged onto it, with 
   };
   await drag(aside, table);
   expect(elevationOf(await exportedFurniture(page), 'table_lamp')).toBe(75);
+  await canvas.press('Escape'); // closes the properties, which opened on release and moved the plan
   // The raised lamp is drawn and picked above the table, so it can be dragged off again.
   await drag(table, aside);
   expect(elevationOf(await exportedFurniture(page), 'table_lamp')).toBeUndefined();

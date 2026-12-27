@@ -171,7 +171,7 @@ test('File holds open, back up, print and export; Help is beside Settings', asyn
   await file.click();
   await expect(file).toHaveAttribute('aria-expanded', 'true');
   const menu = bar(page).locator('[data-popup="menu"]');
-  expect(await menu.evaluate(element => [...element.querySelectorAll(':scope > div.uppercase, :scope > button')].map(el => el.textContent!.trim().replace(/\s+/g, ' ')))).toEqual([
+  expect(await menu.evaluate(element => [...element.querySelectorAll(':scope > div.uppercase, :scope > button, :scope > div[data-advanced] > button')].map(el => el.textContent!.trim().replace(/\s+/g, ' ')))).toEqual([
     'Open', 'New Project', 'Import JSON', 'Import project package',
     'Back up', 'Download JSON', 'Download project package',
     'Print and export', 'Print Layout', 'Export 2D as PNG', 'Export 3D as PNG', 'Export as SVG', 'Export as DXF', 'Export as DWG', 'Export as PDF',

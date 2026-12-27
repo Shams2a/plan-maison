@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { turnWheel } from './wheel';
 
 for (const locale of ['en', 'pt']) for (const width of [1440, 390]) {
   test(`${locale}: large floor fits and zooms smoothly below ten percent at ${width}px`, async ({ page }, testInfo) => {
@@ -44,7 +45,7 @@ for (const locale of ['en', 'pt']) for (const width of [1440, 390]) {
     const canvas = page.getByLabel(/^(?:Floor plan editor canvas|Área de edição da planta baixa)$/, { exact: true });
     const bounds = (await canvas.boundingBox())!;
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-    await page.mouse.wheel(0, 100);
+    await turnWheel(page, 100);
     await expect.poll(async () => (await span()) / initial).toBeCloseTo(.9, 2);
     await page.getByTitle(locale === 'pt' ? 'Mostrar a planta inteira (F)' : 'Show whole plan (F)', { exact: true }).first().press('Enter');
     await expect.poll(async () => (await span()) / initial).toBeCloseTo(1, 2);
